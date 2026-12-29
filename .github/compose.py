@@ -25,6 +25,8 @@ REPLACED = {"index.html", "404.html", "sitemap.xml", "sitemap-index.xml", "robot
 COUNTED = ["index.html", "about/index.html"]
 # Data that others read at the old address, such as the README's badge.
 DATA = ["coverage/badge.json", "coverage/badge.svg", "search/search_index.json"]
+# Shows Google Search Console that the website is ours, on the home page, where it looks.
+VERIFICATION = '<meta name="google-site-verification" content="uk7j3h0TkW_q1tJmpIe-GggJ0YCwj5_UohOAqmc9b7s">'
 EPISODES = re.compile(r"(<!-- episodes -->).*?(<!-- /episodes -->)", re.S)
 GOOGLE = re.compile(r"<script[^>]*googletagmanager.*?</script>\s*<script>.*?</script>", re.S)
 MOVED = """<!doctype html>
@@ -106,6 +108,7 @@ def main(series, docs, out):
 
     cards = episodes(series)
     edit(out / "index.html", lambda page: EPISODES.sub(lambda m: f"{m[1]}\n{cards}\n{m[2]}", page))
+    edit(out / "index.html", lambda page: page.replace("<head>", "<head>\n" + VERIFICATION, 1))
     edit(out / "404.html", lambda page: page.replace("<head>", "<head>\n" + LOST, 1))
     if google := GOOGLE.search((series / "episodes/index.html").read_text(encoding="utf-8")):
         for name in COUNTED:
