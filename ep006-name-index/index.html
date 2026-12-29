@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>B+ tree index in C++ to find a node by name | smollerGraph</title><meta name="description" content="An index on names for smollerGraph, a B+ tree in pages through the buffer pool, so opening a graph no longer reads each node."><link rel="canonical" href="https://smollergraph.github.io/ep006-name-index/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="video.episode"><meta property="og:title" content="B+ tree index in C++ to find a node by name"><meta property="og:description" content="An index on names for smollerGraph, a B+ tree in pages through the buffer pool, so opening a graph no longer reads each node."><meta property="og:url" content="https://smollergraph.github.io/ep006-name-index/"><meta property="og:locale" content="en_GB"><meta property="og:image" content="https://smollergraph.github.io/thumbs/ep006-name-index.9498c28d09.jpg"><meta property="og:image:alt" content="B+ tree index in C++ to find a node by name | Building smollerGraph"><meta name="twitter:card" content="summary_large_image"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"B+ tree index in C++ to find a node by name | Building smollerGraph","description":"We give smollerGraph an index on names, a B+ tree in a separate file, read through the buffer pool, so opening a graph no longer reads each node to build a map of names in memory. Its leaves hold the names in order, the pages above them say which page holds which names, and splits grow it a level at a time. The graph finds nodes through it, the UI suggests names as they're typed, and we measure what the index gives and what it costs.","thumbnailUrl":["https://smollergraph.github.io/thumbs/ep006-name-index.9498c28d09.jpg"],"uploadDate":"2026-10-22","duration":"PT0H21M23S","embedUrl":"https://www.youtube.com/embed/enZnr29PbZQ","url":"https://www.youtube.com/watch?v=enZnr29PbZQ","hasPart":[{"@type":"Clip","name":"Intro","startOffset":0,"endOffset":46,"url":"https://www.youtube.com/watch?v=enZnr29PbZQ"},{"@type":"Clip","name":"Last time","startOffset":46,"endOffset":87,"url":"https://www.youtube.com/watch?v=enZnr29PbZQ&t=46s"},{"@type":"Clip","name":"Today","startOffset":87,"endOffset":120,"url":"https://www.youtube.com/watch?v=enZnr29PbZQ&t=87s"},{"@type":"Clip","name":"Opening a graph","startOffset":120,"endOffset":185,"url":"https://www.youtube.com/watch?v=enZnr29PbZQ&t=120s"},{"@type":"Clip","name":"A page of names","startOffset":185,"endOffset":522,"url":"https://www.youtube.com/watch?v=enZnr29PbZQ&t=185s"},{"@type":"Clip","name":"Splits, and a tree","startOffset":522,"endOffset":791,"url":"https://www.youtube.com/watch?v=enZnr29PbZQ&t=522s"},{"@type":"Clip","name":"The graph finds names in it","startOffset":791,"endOffset":880,"url":"https://www.youtube.com/watch?v=enZnr29PbZQ&t=791s"},{"@type":"Clip","name":"Names by how they start","startOffset":880,"endOffset":1164,"url":"https://www.youtube.com/watch?v=enZnr29PbZQ&t=880s"},{"@type":"Clip","name":"What it costs","startOffset":1164,"endOffset":1223,"url":"https://www.youtube.com/watch?v=enZnr29PbZQ&t=1164s"},{"@type":"Clip","name":"Wrap-up","startOffset":1223,"endOffset":1283,"url":"https://www.youtube.com/watch?v=enZnr29PbZQ&t=1223s"}]}</script><meta property="video:release_date" content="2026-10-22"><meta property="video:duration" content="1284"><meta property="video:tag" content="b+ tree"><meta property="video:tag" content="btree"><meta property="video:tag" content="database index"><meta property="video:tag" content="database internals"><meta property="video:tag" content="c++"><meta property="video:tag" content="graph database"><meta property="video:tag" content="buffer pool"><meta property="video:tag" content="storage engine"><meta property="video:tag" content="autocomplete"><meta property="video:tag" content="prefix search"><meta property="video:tag" content="neo4j"><meta property="video:tag" content="kuzu"><meta property="video:tag" content="smollergraph"><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.player[data-astro-cid-g2mknjow]{aspect-ratio:16/9;border:1px solid var(--line);box-shadow:8px 8px 0 var(--surface-2);background:#000;position:relative}.player[data-astro-cid-g2mknjow].away:after{content:"In the mini player";font:.85rem var(--font-mono);color:var(--faint);place-items:center;display:grid;position:absolute;inset:0}.screen[data-astro-cid-g2mknjow],.frame[data-astro-cid-g2mknjow]{width:100%;height:100%}.frame[data-astro-cid-g2mknjow]{overflow:hidden}.frame[data-astro-cid-g2mknjow] iframe,.start[data-astro-cid-g2mknjow],.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{border:0;width:100%;height:100%;display:block}.start[data-astro-cid-g2mknjow]{cursor:pointer;background:0 0;padding:0;position:relative}.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{object-fit:cover}.screen[data-astro-cid-g2mknjow].docked{z-index:9;position:fixed}.docked[data-astro-cid-g2mknjow] .frame[data-astro-cid-g2mknjow]{border:1px solid var(--line);box-shadow:6px 6px 0 var(--shadow);background:#000}.screen[data-astro-cid-g2mknjow].corner{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));aspect-ratio:16/9;width:min(58vw,340px);height:auto}.close[data-astro-cid-g2mknjow]{border:1px solid var(--line);background:var(--surface-2);width:26px;height:26px;color:var(--muted);cursor:pointer;padding:0;display:none;position:absolute;top:-12px;right:-12px}.close[data-astro-cid-g2mknjow]:hover{color:var(--ember-2);border-color:var(--ember)}.close[data-astro-cid-g2mknjow] svg{fill:currentColor;width:12px;height:12px;margin:auto;display:block}.docked[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{display:block}.corner[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{right:-6px}.docked[data-astro-cid-g2mknjow] .start[data-astro-cid-g2mknjow] .play{width:55px;height:40px}.start[data-astro-cid-g2mknjow] .play{width:88px;height:64px;color:var(--ember);filter:drop-shadow(6px 6px 0 var(--shadow));transition:color .12s;position:absolute;top:50%;left:50%;translate:-50% -50%}.start[data-astro-cid-g2mknjow]:hover .play,.start[data-astro-cid-g2mknjow]:focus-visible .play{color:var(--ember-2)}.draft[data-astro-cid-g2mknjow]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;padding:24px;display:grid}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]{background:rgb(var(--bg-rgb) / .8);gap:12px;margin:0;padding:20px 28px;display:grid}.draft[data-astro-cid-g2mknjow] .display[data-astro-cid-g2mknjow]{font-size:clamp(2rem,6vw,4rem)}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]>span[data-astro-cid-g2mknjow]:last-child{color:var(--muted);font-family:var(--font-mono);font-size:.85rem}}
+@layer aphrodite{.draft-banner[data-astro-cid-kpaidhwy]{z-index:3;padding:8px var(--gutter);background:var(--ember-2);color:var(--on-ember);font:600 .85rem var(--font-mono);text-align:center;margin:0;position:fixed;inset:auto 0 0}.muted[data-astro-cid-kpaidhwy]{color:var(--muted)}.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:48px;margin-top:40px;display:grid}main[data-astro-cid-kpaidhwy]{min-width:0}main[data-astro-cid-kpaidhwy]>section[data-astro-cid-kpaidhwy]{margin-top:56px}.description[data-astro-cid-kpaidhwy]{margin:32px 0 0;font-size:1.05rem}.topics[data-astro-cid-kpaidhwy]{margin:16px 0 0}aside[data-astro-cid-kpaidhwy]{--top:calc(var(--bar-h,0px) + 24px);top:var(--top);max-height:calc(100vh - var(--top) - 24px);flex-direction:column;transition:top .2s,max-height .2s;display:flex;position:sticky}html:has(.bar.away:not(:focus-within)) aside[data-astro-cid-kpaidhwy]{--top:24px}@media (prefers-reduced-motion:reduce){aside[data-astro-cid-kpaidhwy]{transition:none}}.mini-slot[data-astro-cid-kpaidhwy]{aspect-ratio:16/9;flex-shrink:0;margin-bottom:32px;display:none}@media (width>=901px){html.mini-docked .mini-slot[data-astro-cid-kpaidhwy]{display:block}}.time[data-astro-cid-kpaidhwy]{font-family:var(--font-mono);color:var(--ember-2);font-variant-numeric:tabular-nums;font-size:.85rem;text-decoration:none}a[data-astro-cid-kpaidhwy].time:hover{text-decoration:underline}.chapters[data-astro-cid-kpaidhwy]{overscroll-behavior:contain;scrollbar-width:thin;border-left:3px solid var(--line);min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{color:var(--text);grid-template-columns:4.5em 1fr;gap:8px;padding:7px 12px;line-height:1.4;text-decoration:none;display:grid}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{background:var(--surface);box-shadow:-3px 0 0 var(--ember)}.chapters[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{padding-top:1px}.steps[data-astro-cid-kpaidhwy]{border-top:1px solid var(--line);margin:20px 0 0;padding:0;list-style:none}.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{border-bottom:1px solid var(--line);grid-template-columns:4.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 16px;padding:12px 0;display:grid}.step[data-astro-cid-kpaidhwy]{flex-wrap:wrap;align-items:baseline;gap:4px 14px;display:flex}.step[data-astro-cid-kpaidhwy] code[data-astro-cid-kpaidhwy]{color:var(--code)}.links[data-astro-cid-kpaidhwy]{gap:14px;font-size:.95rem;display:flex}.transcript[data-astro-cid-kpaidhwy] h3[data-astro-cid-kpaidhwy]{margin:36px 0 12px;font-size:1.15rem}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy]{color:var(--prose);margin:0 0 16px}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{margin-right:6px}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr 1fr;gap:24px;margin-top:72px;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{background:var(--surface);border:1px solid var(--line);color:var(--text);gap:4px;padding:18px 20px;text-decoration:none;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{border-color:var(--ember)}.next[data-astro-cid-kpaidhwy]{text-align:right}@media (width<=900px){.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr);gap:40px}aside[data-astro-cid-kpaidhwy]{grid-row:2;max-height:none;position:static}main[data-astro-cid-kpaidhwy]{display:contents}main[data-astro-cid-kpaidhwy]>.player{grid-row:1}}@media (width<=600px){.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{grid-template-columns:4em minmax(0,1fr)}.links[data-astro-cid-kpaidhwy]{grid-column:2}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr}}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><p class="kicker"><a href="/episodes/">Episodes</a><span>Episode 06</span><span>21 min</span><a href="https://www.youtube.com/watch?v=enZnr29PbZQ">Watch on YouTube</a></p><h1>B+ tree index in C++ to find a node by name</h1><p class="about">An index on names for smollerGraph, a B+ tree in pages through the buffer pool, so opening a graph no longer reads each node.</p></header><div class="wrap layout" data-astro-cid-kpaidhwy><main data-astro-cid-kpaidhwy><div class="player" data-player="enZnr29PbZQ" data-title="B+ tree index in C++ to find a node by name | Building smollerGraph" data-astro-cid-g2mknjow><div class="screen" data-astro-cid-g2mknjow><div class="frame" data-astro-cid-g2mknjow><button type="button" class="start" aria-label="Play B+ tree index in C++ to find a node by name | Building smollerGraph" data-astro-cid-g2mknjow><img src="/thumbs/ep006-name-index.9498c28d09.webp" class="astro-g2mknjow" alt="" width="1280" height="720" data-astro-cid-g2mknjow><svg class="play" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="22" height="16" fill="currentColor"></rect><path d="M8 4h2v8h-2zM10 5h2v6h-2zM12 6h2v4h-2zM14 7h2v2h-2z" fill="var(--on-ember)"></path></svg></button></div><button type="button" class="close" aria-label="Close the mini player" data-astro-cid-g2mknjow><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></div></div><script type="module">var e=`https://www.youtube-nocookie.com`,t=document.querySelector(`[data-player]`),n=t?.querySelector(`.screen`),r=t?.querySelector(`.frame`);if(t&&n&&r){let i=document.querySelector(`[data-mini-slot]`),a=(t,n,r=[])=>t.contentWindow?.postMessage(JSON.stringify({event:`command`,func:n,args:r}),e),o=!0,s=!1,c=!1,l=``,u=()=>{if(!s)return;let e=i?.getClientRects().length?i.getBoundingClientRect():null,t=e?`${e.left},${e.top},${e.width},${e.height}`:`corner`;t!==l&&(l=t,n.classList.toggle(`corner`,!e),e?Object.assign(n.style,{left:`${e.left}px`,top:`${e.top}px`,width:`${e.width}px`,height:`${e.height}px`}):n.removeAttribute(`style`)),requestAnimationFrame(u)},d=e=>{s=e,l=``,document.documentElement.classList.toggle(`mini-docked`,e),t.classList.toggle(`away`,e),n.classList.toggle(`docked`,e),e?requestAnimationFrame(u):(n.classList.remove(`corner`),n.removeAttribute(`style`))},f=()=>{let e=!o&&!c;e!==s&&d(e)},p=n=>{let i=r.querySelector(`iframe`);if(i){a(i,`seekTo`,[n,!0]),a(i,`playVideo`);return}let o=document.createElement(`iframe`),s=new URLSearchParams({autoplay:`1`,enablejsapi:`1`,rel:`0`,start:String(Math.floor(n))});o.src=`${e}/embed/${t.dataset.player}?${s}`,o.title=t.dataset.title??``,o.allow=`autoplay; encrypted-media; picture-in-picture; fullscreen`,o.allowFullscreen=!0,r.replaceChildren(o)};t.dataset.follow!==`no`&&new IntersectionObserver(([e])=>{o=e.intersectionRatio>=.5||e.boundingClientRect.top>0,o&&(c=!1),f()},{threshold:[0,.5,1]}).observe(t),t.querySelector(`.start`)?.addEventListener(`click`,()=>p(0)),n.querySelector(`.close`)?.addEventListener(`click`,()=>{let e=r.querySelector(`iframe`);e&&a(e,`pauseVideo`),c=!0,f()}),document.addEventListener(`click`,e=>{let t=e.target.closest(`a[data-seek]`);!t||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),c=!1,p(Number(t.dataset.seek)),f())})}</script><p class="description" data-astro-cid-kpaidhwy>We give smollerGraph an index on names, a B+ tree in a separate file, read through the buffer pool, so opening a graph no longer reads each node to build a map of names in memory. Its leaves hold the names in order, the pages above them say which page holds which names, and splits grow it a level at a time. The graph finds nodes through it, the UI suggests names as they&#39;re typed, and we measure what the index gives and what it costs.</p><p class="topics muted" data-astro-cid-kpaidhwy>Topics: <a href="/episodes/?topic=storage-and-indexes" data-astro-cid-kpaidhwy>Storage and indexes</a>, <a href="/episodes/?topic=performance" data-astro-cid-kpaidhwy>Performance</a></p><section aria-labelledby="code" data-astro-cid-kpaidhwy><h2 class="section-title" id="code" data-astro-cid-kpaidhwy>The code</h2><p class="muted" data-astro-cid-kpaidhwy>Each step on screen is a tag in <a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-kpaidhwy>the database&#39;s repository</a>. The code at the end of the episode is <a href="https://github.com/smollerGraph/smollerGraph/tree/ep006/end" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep006/end</code></a>.</p><ol class="steps" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=185s" data-seek="185" data-astro-cid-kpaidhwy>3:05</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep006/step-1</code><span class="muted" data-astro-cid-kpaidhwy>A page of names</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep006/step-1" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep005/end...ep006/step-1" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=556s" data-seek="556" data-astro-cid-kpaidhwy>9:16</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep006/step-2</code><span class="muted" data-astro-cid-kpaidhwy>Splits, and a tree</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep006/step-2" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep006/step-1...ep006/step-2" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=791s" data-seek="791" data-astro-cid-kpaidhwy>13:11</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep006/step-3</code><span class="muted" data-astro-cid-kpaidhwy>The graph finds names in it</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep006/step-3" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep006/step-2...ep006/step-3" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=880s" data-seek="880" data-astro-cid-kpaidhwy>14:40</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep006/step-4</code><span class="muted" data-astro-cid-kpaidhwy>Names by how they start</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep006/step-4" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep006/step-3...ep006/step-4" data-astro-cid-kpaidhwy>Changes</a></span></li></ol></section><section aria-labelledby="transcript" data-astro-cid-kpaidhwy><div class="transcript" data-astro-cid-kpaidhwy><h2 class="section-title" id="transcript" data-astro-cid-kpaidhwy>Transcript</h2><h3 data-astro-cid-kpaidhwy>Intro</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ" data-seek="0" data-astro-cid-kpaidhwy>0:00</a> Hello and welcome back to episode six, where we&#39;re going to give smollerGraph an index on the names of its nodes, a B+ tree, kept in pages on disk. Let&#39;s begin with a quick look at where we&#39;re going to be by the end of the episode.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=14s" data-seek="14" data-astro-cid-kpaidhwy>0:14</a> By the end, typing the start of a name into the walk&#39;s form is going to bring up the names that start with it, read in order from the index. Picking the tawny owl fills it in, and the walk starts from there. And opening a graph no longer reads each of its nodes, however big it gets.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=32s" data-seek="32" data-astro-cid-kpaidhwy>0:32</a> On the website of the series, you can find more information about the project. The code is open source on GitHub, tagged at each step of each episode, so that you can follow along, and each episode has a page here, with its chapters and its code.</p><h3 data-astro-cid-kpaidhwy>Last time</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=47s" data-seek="47" data-astro-cid-kpaidhwy>0:47</a> Now, before we get to today&#39;s work, let&#39;s quickly go over what we did last time. We counted the pages sg reads and writes, and found six for each relationship we add, each one a system call. We wrote a buffer pool, which keeps pages in frames, with a table from pages to frames, pins and dirty pages. The clock picks which page leaves when the pool is full, and a latch keeps sg serve&#39;s threads apart. Loading the million relationships got many times faster, and the walks stopped reading pages at all. What we left alone is what happens when a graph opens: sg reads each node, to build a map from names to ids in memory. Today, that map moves to disk, as an index.</p><h3 data-astro-cid-kpaidhwy>Today</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=87s" data-seek="87" data-astro-cid-kpaidhwy>1:27</a> Today, we&#39;re going to build an index that finds a node by its name, kept on disk. It starts as a single page of names in order, each with its node&#39;s id. Then pages split when they fill up, which grows it into a tree, a B+ tree. The graph finds nodes through it, so opening a graph reads nothing. As its names are in order, it can list the names that start with what&#39;s typed, which the UI is going to suggest. And we measure what it gives, and what it costs. All right, let&#39;s get started with what&#39;s slow about opening a graph.</p><h3 data-astro-cid-kpaidhwy>Opening a graph</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=121s" data-seek="121" data-astro-cid-kpaidhwy>2:01</a> Let&#39;s measure where we left off, on last episode&#39;s code. We load the million relationships, with a hundred thousand people. With the buffer pool, that takes a fraction of a second. Then sg bench, which opens the graph before it walks, and times the opening too. Opening it takes about ten point four milliseconds, which is sg reading each of the hundred thousand node records, and putting each name in a hash map. That&#39;s quick here, but it grows with the graph: ten times the nodes, ten times the wait, and the map takes memory for each name, whether we ask for it or not.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=153s" data-seek="153" data-astro-cid-kpaidhwy>2:33</a> A B+ tree keeps names in order, in pages. At the bottom are the leaves, where each name sits next to its node&#39;s id, in name order. Above them are pages of names that point the way: each of their names says which page holds the names from it on. So finding the red fox starts at the top, where Rabbit is the last name that isn&#39;t after it, and goes down to the page that Rabbit points at. Each page holds over a hundred names, so three levels hold over a million, and finding one reads three pages, from the pool.</p><h3 data-astro-cid-kpaidhwy>A page of names</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=186s" data-seek="186" data-astro-cid-kpaidhwy>3:06</a> The index goes in a header of its own, name index dot h. It includes cstddef, cstdint, optional, string and string view, Abseil&#39;s status, and the buffer pool and the pager, as it keeps its pages in a file of its own, through a pool of its own. The class comment says what it is: an index from names to ids, kept in a file of pages as a B+ tree. It has leaves of names in order, each with its id, and pages above them that say which page holds which names, so finding a name reads a page on each level. K max name is the longest name it keeps, twenty-seven bytes, as long as a node&#39;s name. Open opens the index in a file, creating it when it isn&#39;t there, and Open temporary opens one in a file with no name, as the record files do. Both return a status, as the record files&#39; do. Flush writes the changed pages to the file, through the pool. Find returns the id kept for a name, if there&#39;s one, as an optional. Insert keeps an id for a name, which its comment says the index doesn&#39;t have yet. In the private part, an entry is a name, padded with zeros, and the id kept for it, as its comment says. The name takes k max name plus one bytes, twenty-eight, so it always has room for its zero, and with the id that&#39;s thirty-two bytes. K header size is sixteen, and k entries is how many entries fit in a page after the header: a hundred and twenty-seven. A node, in a tree&#39;s sense of the word, is a page of the tree, laid out in the file as the comment says: a header of sixteen bytes, then its entries, in name order. Its header is whether it&#39;s a leaf, and how many entries it has, and two numbers we don&#39;t use yet. A static assert checks that a node fits in a page. The header, in page zero, says which page is the root, and how many pages the index has, as its comment says. Name of returns the name in an entry, up to its first zero. Position says how many of a page&#39;s entries come before a name, which its comment says is where the name is, or where it would go. Start, Load and Store come next, and k pool pages is four thousand and ninety-six, up to sixteen mebibytes of the index in memory, about a hundred and fifty thousand names, as the comment says. Last come the members: the pager, the pool on top of it, mutable like the record file&#39;s, and the root&#39;s page and the page count. In name index dot c c, we include algorithm, for the binary search, cstdio and cstdlib, for stopping with an error, and cstring. Open clears the pool, and opens the file. When the pager can&#39;t open it, Open returns its status, before starting anything, and otherwise it starts the index, and returns ok. Open temporary does that too, with a temporary file in place of a named one. Find loads the root, and looks for where the name would be, with Position. When an entry is there, and its name is the one we&#39;re after, we return its id, and otherwise nothing. Insert loads the root page too, to put the name in it. For now, the root is the whole index, a single leaf, and when it&#39;s full, we stop with an error, as pages don&#39;t split until the next step. Otherwise, Position says where among the entries the name goes. Copy backward moves the entries from there on along by one, from the back, so none of them overwrites another, and the comment says why: to make room. Then the entry at that spot is cleared with memset, so the name is padded with zeros, and the name is copied in with memcpy, cut to k max name bytes. The id goes in after it, and the page has one more entry. Store writes the changed page back, into its frame. Name of makes a string view of the name, up to its first zero, with strnlen, which stops at the end of the field when there&#39;s no zero, so the read stays inside the entry&#39;s own bytes. Position is a binary search, with lower bound, which finds the first entry whose name isn&#39;t before ours, in about seven steps for a hundred and twenty-seven entries. The lambda says how to compare an entry with a name, by the entry&#39;s name, as string views compare their bytes in order. Start sets up a new file, or reads one that has been set up, which its comment says. A new file gets a header that says the root is page one, and that there are two pages, and an empty leaf as its root. A file that has pages already gets its header read from page zero. Either way, we keep the root and the page count. The comment over Load says how pages come in and out of their frames: copied whole, as a node, which is safer than pointing into the frame&#39;s bytes as if they were one. Load fetches the page and copies it out, and Store fetches it and copies a node in, which marks it dirty. In CMake, name index dot c c joins the library, and its test joins the tests. Name index test dot c c includes the index, cstdio, optional and string, Abseil&#39;s status header, for comparing statuses, and GoogleTest. Finds what it keeps opens an index on a temporary file, and inserts the red fox, the rabbit and the clover, with ids of their own. It has to find each of them, and find no badger. Keeps its names in a file makes a path in GoogleTest&#39;s temporary folder, and removes a file left over there from an earlier run. Then it opens an index on that file, and inserts the tawny owl. At the closing brace, the index goes away, and its pool writes its pages. A second index opens the file, and has to find the tawny owl, with its id, four.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=511s" data-seek="511" data-astro-cid-kpaidhwy>8:31</a> Let&#39;s build it, and run just the index&#39;s two tests: dash R runs the tests whose names match name index. Both of them pass, with the names kept in a single page.</p><h3 data-astro-cid-kpaidhwy>Splits, and a tree</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=522s" data-seek="522" data-astro-cid-kpaidhwy>8:42</a> A page holds a hundred and twenty-seven names, so the next step is what happens when it&#39;s full. A new name goes into a full leaf, so the leaf keeps the first half of its names, and a new page, on its right, takes the rest. The page above needs to know about the new page, so the new page&#39;s first name goes up into it, pointing at it. That can fill the page above, which splits like the leaf did, and when the root splits, a new root goes above its two halves, and the tree is a level taller. That&#39;s why a B+ tree grows from the top, and why its leaves are always at one depth.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=557s" data-seek="557" data-astro-cid-kpaidhwy>9:17</a> In name index dot h, we include vector. The entry&#39;s comment gets a second sentence: above the leaves, the id is the page that holds the names from that one on. The node&#39;s first unused number becomes first, which the comment says is the page for names before the first entry&#39;s, above the leaves. Child returns the page below a node that holds a name, or would. Insert under inserts an entry under a page, and when a page splits, it returns the entry that the page above needs, for the new page, as its comment says. Add puts an entry in a node at a position, splitting the page when it&#39;s full, and Store header writes the header page. In name index dot c c, Find now goes down from the root: while the page isn&#39;t a leaf, it loads the child that holds the name. Then it looks in the leaf as before. Insert now fills in an entry, with the name, padded with zeros, and the id, and inserts it under the root. When that returns a split, the comment says what happens: the root split, so a new root goes above its two halves, and the tree is a level taller. The new root&#39;s first page is the old root, and its one entry is the split&#39;s, which points at the new half. It gets the next page number, and becomes the root. Either way, Store header keeps the root and the page count. Insert under starts by loading the page it&#39;s given. A leaf adds the entry where Position says it goes. Above the leaves, it inserts under the child that holds the name, and if that child split, it adds the split&#39;s entry to this page, which may split this page too. Add copies the page&#39;s entries into a vector, and inserts the new one at its place. When they fit, they go back into the page, which is stored, and there&#39;s no split. When they don&#39;t, half is the middle of the entries, rounded down, and the comment over it says what happens: the page keeps its first half, and a new page on its right takes the rest. The right page is a leaf when this one is, and it gets the next page number. Up is the middle entry, pointing at the new page, which is what the page above gets. In a leaf, the right page takes the entries from the middle on, so the middle name stays in a leaf, where its id is. Above the leaves, the right page&#39;s first is the middle entry&#39;s page. The comment over it says what&#39;s different: the middle entry moves up, and its page becomes the first of the right half, so the right page takes the entries after the middle. Then the left page keeps the first half, and both pages are stored, the left one where it was, and the right one in its new page. Neither of them is full any more, so the next few names that land in them have room, without another split. Those lines are a split, from one full page to two half-full ones. Child, which picks the page to go down to, is a binary search too. End is just past the page&#39;s last entry. The comment says how a name finds its page. An entry&#39;s page holds the names from its name on, so the name we want is under the last entry whose name isn&#39;t after it, or under first, when they all are. Upper bound finds the first entry whose name is after ours, and we go under the entry before it, or under first, when there&#39;s none before it. Store header writes the root and the page count into page zero. The new test, Splits as it grows, opens an index on a temporary file, and inserts twenty thousand names, Person zero to Person nineteen thousand, nine hundred and ninety-nine, in a jumbled order. The comment says why so many: enough to split pages above the leaves too. Multiplying by seven thousand, nine hundred and nineteen, a prime, and taking the remainder visits each number once, in an order that jumps about. Each number goes in as a name, Person and the number, with the number as its id. Then each name has to be found, with its id, and a name one past the last has to be missing.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=782s" data-seek="782" data-astro-cid-kpaidhwy>13:02</a> Let&#39;s build it, and run the index&#39;s tests again. All three pass, and the twenty thousand names come back, through a tree three levels deep.</p><h3 data-astro-cid-kpaidhwy>The graph finds names in it</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=792s" data-seek="792" data-astro-cid-kpaidhwy>13:12</a> In name index dot h, the index passes its pager&#39;s counts on, as the record files do, page reads and page writes. In graph dot h, the graph includes name index dot h instead of unordered map, and its comment says it has an index that finds a node by its name. Flush flushes the names too, and the page counts add the index&#39;s reads and writes to the records&#39;, which their comment now calls the graph&#39;s files. At the bottom, the map from names to ids goes, and the names member takes its place, which its comment says is in a file of its own. In graph dot c c, the constructor opens a temporary file for the names too, as it does for the records. Open opens three files now, the nodes, the relationships and the names, each one if the one before it opened, and returns the first error, or ok. The loop that read each node to build the map is gone, along with its comment, so opening a graph reads no records at all. Add node inserts the new node&#39;s name into the index, with its id. And Find asks the index, instead of the map.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=853s" data-seek="853" data-astro-cid-kpaidhwy>14:13</a> First, the tests, all of them, from episode one on, which pass with the graph finding its nodes through the index. Then we load the million relationships again, with the index this time. Loading is slower than it was, at about a second and a half, and we&#39;re going to come back to why. And opening the graph, which takes about zero point seven milliseconds now, as it reads nothing but the index&#39;s header, however many nodes the graph has.</p><h3 data-astro-cid-kpaidhwy>Names by how they start</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=881s" data-seek="881" data-astro-cid-kpaidhwy>14:41</a> A hash map can find a name, but it can&#39;t tell you which names start with &quot;Ra&quot;, as it keeps them in no order. Our leaves keep them in order, so they can, if a scan can go from one leaf to the next. In name index dot h, Names starting with returns up to a limit of names that start with a prefix, in order, as its comment says. The node&#39;s last unused number becomes next, and the comment gets a sentence: in a leaf, next is the leaf after it, or zero for the last one, as page zero is the header. In name index dot c c, a leaf&#39;s split now puts the new leaf between this one and the next, as the comment says, so a scan can go from leaf to leaf in name order. The new leaf&#39;s next is this leaf&#39;s old next, and this leaf&#39;s next is the new leaf. Names starting with goes down to the leaf where the prefix would go, the way Find does. The comment explains the rest: the names that start with the prefix sit together, from where the prefix would go, and may go on into the leaves after this one. So from that position, while we have fewer names than the limit, we read the next name. At the end of a leaf, we load the next leaf, and stop when there isn&#39;t one. A name that doesn&#39;t start with the prefix ends the scan, as all the later names are after it too. Starts with is new in C++ twenty, on string views, and it saves us comparing the first few characters by hand. The names come back as strings, so they outlive the pages they were read from. That loop reads names in order, a leaf at a time, which no hash map can do. The new test, Finds names by how they start, opens an index on a temporary file, and inserts a thousand people and a rabbit. It asks for the names that start with Person twelve, twenty at most. The comment over that says which they are: Person twelve and the ten after it, Person a hundred and twenty to a hundred and twenty-nine, in name order. So the scan returns eleven of them, starting with Person twelve and ending with a hundred and twenty-nine. Ra finds the rabbit, and nothing else, as no other name starts with it. Asking for all the names that start with Person has to return the thousand of them, and the last comment says what that check is for: the thousand people fill several leaves, and the scan goes through them. In graph dot h, the graph passes Names starting with on to its index. In api dot h, Names JSON returns a few of the graph&#39;s names that start with a prefix, in order, for the UI to suggest, which its comment says, over the declaration. In api dot c c, a new constant, k suggestions, says how many names the UI suggests at a time, which is eight, as its comment says. Names JSON starts an object with a field called names, and opens its array, in a string it builds up. Then it asks the graph for up to k suggestions names that start with the prefix, and appends each one through Json string, with a comma before all but the first, then closes the array and the object. Its test, Suggests names that start with what&#39;s typed, adds the red fox, the rabbit and the clover. R suggests the rabbit and the red fox, in name order, and Bad suggests nothing. In server dot c c, the handler for slash A P I slash names reads the prefix from the query string, and answers with Names JSON. In index dot html, the walk&#39;s name input sits in a span with the class names, next to an empty list, where the suggestions go. Autocomplete off stops the browser from suggesting names of its own over ours. The style sheet places the list under the input, in the panel&#39;s colour, hides it while it&#39;s empty, and lights up the name under the pointer. In graph dot js, the submit handler clears the suggestions, so the list goes away when a walk starts. Then, as the comment says, as a name is typed, sg serve suggests the names that start with it, from its index, and clicking one fills it in. From is the input, and suggestions is the list. On each input event, we read what&#39;s typed. When there&#39;s something, we ask slash A P I slash names for it, with the prefix in the query string, and otherwise we use an empty list of names. The list is another data join, a list item for each name, which shows the name. Clicking one puts it in the input, and removes the list&#39;s items. And the README says what the graph keeps in memory, and how it finds names: its pages sit in a buffer pool, and a B+ tree finds a node by its name.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=1146s" data-seek="1146" data-astro-cid-kpaidhwy>19:06</a> With the page at the end of this episode, let&#39;s type an R into the walk&#39;s form. The index answers with the two names that start with it, the rabbit and the red fox, in order. Clicking the rabbit fills it in, and for one hop of EATS, the walk lights up the clover, which is what the rabbit eats.</p><h3 data-astro-cid-kpaidhwy>What it costs</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=1164s" data-seek="1164" data-astro-cid-kpaidhwy>19:24</a> So, here&#39;s what the index gives us, for opening a graph. Opening the graph went from about ten point four milliseconds, building the map, to about zero point seven, reading a header, and the gap grows with the graph. Nor does the graph keep each name in memory any more, just the pages of the index it&#39;s using, through the pool.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=1186s" data-seek="1186" data-astro-cid-kpaidhwy>19:46</a> And here&#39;s what it costs us, in return. Finding a name in a hash map is a single lookup in memory. Finding one in the tree means a page from the pool on each of its three levels, a binary search in each, and copying each page out of its frame. Loading looks up two names for each relationship, two million lookups for the million relationships, so the load went from about half a second to about a second and a half. That&#39;s a trade most databases make, and Neo4j&#39;s indexes are B+ trees too. And in return, the names come in order, which is what let us suggest them, and what range queries in Cypher are going to need later.</p><h3 data-astro-cid-kpaidhwy>Wrap-up</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=1224s" data-seek="1224" data-astro-cid-kpaidhwy>20:24</a> So, today we built a B+ tree of names, in a file of its own, through the buffer pool. It started as a page of names in order, and splits grew it into a tree, a level at a time, from the top. The graph finds its nodes through it, so opening a graph reads nothing, and its leaves, linked in order, let the UI suggest names as they&#39;re typed. In return, loading got slower, as a tree lookup costs more than a hash map&#39;s. Next time, we&#39;re going to start on what Neo4j and Kùzu have that we don&#39;t: Cypher. A small subset of it, parsed and planned, so we can ask smollerGraph questions the way we asked them in episode one.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=1264s" data-seek="1264" data-astro-cid-kpaidhwy>21:04</a> This is going to be an evolving project, so I&#39;d love to hear from you. Let me know in the comments which index you&#39;d have built, a hash or a tree, and if you&#39;d like to follow along, subscribe to the channel. I hope you find this useful, and thanks for watching.</p></div></section></main><aside aria-labelledby="chapters" data-astro-cid-kpaidhwy><div class="mini-slot" data-mini-slot data-astro-cid-kpaidhwy></div><h2 class="section-title" id="chapters" data-astro-cid-kpaidhwy>Chapters</h2><ol class="chapters" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=enZnr29PbZQ" data-seek="0" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:00</span><span data-astro-cid-kpaidhwy>Intro</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=46s" data-seek="46" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:46</span><span data-astro-cid-kpaidhwy>Last time</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=87s" data-seek="87" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:27</span><span data-astro-cid-kpaidhwy>Today</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=120s" data-seek="120" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>2:00</span><span data-astro-cid-kpaidhwy>Opening a graph</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=185s" data-seek="185" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>3:05</span><span data-astro-cid-kpaidhwy>A page of names</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=522s" data-seek="522" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>8:42</span><span data-astro-cid-kpaidhwy>Splits, and a tree</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=791s" data-seek="791" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>13:11</span><span data-astro-cid-kpaidhwy>The graph finds names in it</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=880s" data-seek="880" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>14:40</span><span data-astro-cid-kpaidhwy>Names by how they start</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=1164s" data-seek="1164" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>19:24</span><span data-astro-cid-kpaidhwy>What it costs</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=enZnr29PbZQ&amp;t=1223s" data-seek="1223" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>20:23</span><span data-astro-cid-kpaidhwy>Wrap-up</span></a></li></ol></aside></div><nav class="wrap pager" aria-label="Episodes" data-astro-cid-kpaidhwy><a class="prev" href="/ep005-buffer-pool/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>← Episode 5</span><span data-astro-cid-kpaidhwy>Database buffer pool in C++ to keep pages in memory</span></a><a class="next" href="/ep007-cypher-subset/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>Episode 7 →</span><span data-astro-cid-kpaidhwy>Writing a Cypher query parser and planner in C++</span></a></nav><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html>

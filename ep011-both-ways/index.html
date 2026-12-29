@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reverse traversal and query planning | smollerGraph</title><meta name="description" content="Relationships followed both ways in smollerGraph, with labels and types as tokens to make room for a second chain, Cypher that points left, plans that start from a name, and a fair benchmark in Cypher."><link rel="canonical" href="https://smollergraph.github.io/ep011-both-ways/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="video.episode"><meta property="og:title" content="Reverse traversal and query planning"><meta property="og:description" content="Relationships followed both ways in smollerGraph, with labels and types as tokens to make room for a second chain, Cypher that points left, plans that start from a name, and a fair benchmark in Cypher."><meta property="og:url" content="https://smollergraph.github.io/ep011-both-ways/"><meta property="og:locale" content="en_GB"><meta property="og:image" content="https://smollergraph.github.io/thumbs/ep011-both-ways.329ebf752a.jpg"><meta property="og:image:alt" content="Reverse traversal and query planning | Building smollerGraph"><meta name="twitter:card" content="summary_large_image"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"Reverse traversal and query planning | Building smollerGraph","description":"We teach smollerGraph to follow a relationship backwards, from the node it ends at. Its records are full, so labels and relationship types become tokens, as in Neo4j: numbers kept in place of their names, which are kept once each in a separate store. That makes room for a second chain of relationships for each node, those that end at it. Cypher gets relationships that point left, the planner starts from whichever node is cheapest to find and expands both ways from it, and the page shows both chains. Then we make the benchmark against Neo4j and Kùzu fair: all three answer two questions in Cypher, parsing and planning along with the rest, one following relationships out of a person and one following them in.","thumbnailUrl":["https://smollergraph.github.io/thumbs/ep011-both-ways.329ebf752a.jpg"],"uploadDate":"2026-10-31","duration":"PT0H39M37S","embedUrl":"https://www.youtube.com/embed/-qo5mnoJxHM","url":"https://www.youtube.com/watch?v=-qo5mnoJxHM","hasPart":[{"@type":"Clip","name":"Intro","startOffset":0,"endOffset":56,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM"},{"@type":"Clip","name":"Last time","startOffset":56,"endOffset":97,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=56s"},{"@type":"Clip","name":"Today","startOffset":97,"endOffset":136,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=97s"},{"@type":"Clip","name":"One way","startOffset":136,"endOffset":187,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=136s"},{"@type":"Clip","name":"Neo4j and Kùzu","startOffset":187,"endOffset":249,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=187s"},{"@type":"Clip","name":"Making room","startOffset":249,"endOffset":632,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=249s"},{"@type":"Clip","name":"A chain in","startOffset":632,"endOffset":1038,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=632s"},{"@type":"Clip","name":"Arrows on the left","startOffset":1038,"endOffset":1296,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=1038s"},{"@type":"Clip","name":"Where a plan starts","startOffset":1296,"endOffset":1630,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=1296s"},{"@type":"Clip","name":"Both chains in the UI","startOffset":1630,"endOffset":1813,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=1630s"},{"@type":"Clip","name":"A fair benchmark","startOffset":1813,"endOffset":2169,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=1813s"},{"@type":"Clip","name":"Two hops in","startOffset":2169,"endOffset":2279,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=2169s"},{"@type":"Clip","name":"What's missing","startOffset":2279,"endOffset":2320,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=2279s"},{"@type":"Clip","name":"Wrap-up","startOffset":2320,"endOffset":2377,"url":"https://www.youtube.com/watch?v=-qo5mnoJxHM&t=2320s"}]}</script><meta property="video:release_date" content="2026-10-31"><meta property="video:duration" content="2378"><meta property="video:tag" content="graph database"><meta property="video:tag" content="graph traversal"><meta property="video:tag" content="reverse traversal"><meta property="video:tag" content="query planner"><meta property="video:tag" content="query optimization"><meta property="video:tag" content="cypher"><meta property="video:tag" content="neo4j"><meta property="video:tag" content="kuzu"><meta property="video:tag" content="kùzu"><meta property="video:tag" content="record format"><meta property="video:tag" content="token store"><meta property="video:tag" content="adjacency list"><meta property="video:tag" content="benchmark"><meta property="video:tag" content="database internals"><meta property="video:tag" content="c++"><meta property="video:tag" content="wikidata"><meta property="video:tag" content="smollergraph"><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.player[data-astro-cid-g2mknjow]{aspect-ratio:16/9;border:1px solid var(--line);box-shadow:8px 8px 0 var(--surface-2);background:#000;position:relative}.player[data-astro-cid-g2mknjow].away:after{content:"In the mini player";font:.85rem var(--font-mono);color:var(--faint);place-items:center;display:grid;position:absolute;inset:0}.screen[data-astro-cid-g2mknjow],.frame[data-astro-cid-g2mknjow]{width:100%;height:100%}.frame[data-astro-cid-g2mknjow]{overflow:hidden}.frame[data-astro-cid-g2mknjow] iframe,.start[data-astro-cid-g2mknjow],.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{border:0;width:100%;height:100%;display:block}.start[data-astro-cid-g2mknjow]{cursor:pointer;background:0 0;padding:0;position:relative}.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{object-fit:cover}.screen[data-astro-cid-g2mknjow].docked{z-index:9;position:fixed}.docked[data-astro-cid-g2mknjow] .frame[data-astro-cid-g2mknjow]{border:1px solid var(--line);box-shadow:6px 6px 0 var(--shadow);background:#000}.screen[data-astro-cid-g2mknjow].corner{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));aspect-ratio:16/9;width:min(58vw,340px);height:auto}.close[data-astro-cid-g2mknjow]{border:1px solid var(--line);background:var(--surface-2);width:26px;height:26px;color:var(--muted);cursor:pointer;padding:0;display:none;position:absolute;top:-12px;right:-12px}.close[data-astro-cid-g2mknjow]:hover{color:var(--ember-2);border-color:var(--ember)}.close[data-astro-cid-g2mknjow] svg{fill:currentColor;width:12px;height:12px;margin:auto;display:block}.docked[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{display:block}.corner[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{right:-6px}.docked[data-astro-cid-g2mknjow] .start[data-astro-cid-g2mknjow] .play{width:55px;height:40px}.start[data-astro-cid-g2mknjow] .play{width:88px;height:64px;color:var(--ember);filter:drop-shadow(6px 6px 0 var(--shadow));transition:color .12s;position:absolute;top:50%;left:50%;translate:-50% -50%}.start[data-astro-cid-g2mknjow]:hover .play,.start[data-astro-cid-g2mknjow]:focus-visible .play{color:var(--ember-2)}.draft[data-astro-cid-g2mknjow]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;padding:24px;display:grid}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]{background:rgb(var(--bg-rgb) / .8);gap:12px;margin:0;padding:20px 28px;display:grid}.draft[data-astro-cid-g2mknjow] .display[data-astro-cid-g2mknjow]{font-size:clamp(2rem,6vw,4rem)}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]>span[data-astro-cid-g2mknjow]:last-child{color:var(--muted);font-family:var(--font-mono);font-size:.85rem}}
+@layer aphrodite{.draft-banner[data-astro-cid-kpaidhwy]{z-index:3;padding:8px var(--gutter);background:var(--ember-2);color:var(--on-ember);font:600 .85rem var(--font-mono);text-align:center;margin:0;position:fixed;inset:auto 0 0}.muted[data-astro-cid-kpaidhwy]{color:var(--muted)}.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:48px;margin-top:40px;display:grid}main[data-astro-cid-kpaidhwy]{min-width:0}main[data-astro-cid-kpaidhwy]>section[data-astro-cid-kpaidhwy]{margin-top:56px}.description[data-astro-cid-kpaidhwy]{margin:32px 0 0;font-size:1.05rem}.topics[data-astro-cid-kpaidhwy]{margin:16px 0 0}aside[data-astro-cid-kpaidhwy]{--top:calc(var(--bar-h,0px) + 24px);top:var(--top);max-height:calc(100vh - var(--top) - 24px);flex-direction:column;transition:top .2s,max-height .2s;display:flex;position:sticky}html:has(.bar.away:not(:focus-within)) aside[data-astro-cid-kpaidhwy]{--top:24px}@media (prefers-reduced-motion:reduce){aside[data-astro-cid-kpaidhwy]{transition:none}}.mini-slot[data-astro-cid-kpaidhwy]{aspect-ratio:16/9;flex-shrink:0;margin-bottom:32px;display:none}@media (width>=901px){html.mini-docked .mini-slot[data-astro-cid-kpaidhwy]{display:block}}.time[data-astro-cid-kpaidhwy]{font-family:var(--font-mono);color:var(--ember-2);font-variant-numeric:tabular-nums;font-size:.85rem;text-decoration:none}a[data-astro-cid-kpaidhwy].time:hover{text-decoration:underline}.chapters[data-astro-cid-kpaidhwy]{overscroll-behavior:contain;scrollbar-width:thin;border-left:3px solid var(--line);min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{color:var(--text);grid-template-columns:4.5em 1fr;gap:8px;padding:7px 12px;line-height:1.4;text-decoration:none;display:grid}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{background:var(--surface);box-shadow:-3px 0 0 var(--ember)}.chapters[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{padding-top:1px}.steps[data-astro-cid-kpaidhwy]{border-top:1px solid var(--line);margin:20px 0 0;padding:0;list-style:none}.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{border-bottom:1px solid var(--line);grid-template-columns:4.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 16px;padding:12px 0;display:grid}.step[data-astro-cid-kpaidhwy]{flex-wrap:wrap;align-items:baseline;gap:4px 14px;display:flex}.step[data-astro-cid-kpaidhwy] code[data-astro-cid-kpaidhwy]{color:var(--code)}.links[data-astro-cid-kpaidhwy]{gap:14px;font-size:.95rem;display:flex}.transcript[data-astro-cid-kpaidhwy] h3[data-astro-cid-kpaidhwy]{margin:36px 0 12px;font-size:1.15rem}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy]{color:var(--prose);margin:0 0 16px}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{margin-right:6px}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr 1fr;gap:24px;margin-top:72px;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{background:var(--surface);border:1px solid var(--line);color:var(--text);gap:4px;padding:18px 20px;text-decoration:none;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{border-color:var(--ember)}.next[data-astro-cid-kpaidhwy]{text-align:right}@media (width<=900px){.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr);gap:40px}aside[data-astro-cid-kpaidhwy]{grid-row:2;max-height:none;position:static}main[data-astro-cid-kpaidhwy]{display:contents}main[data-astro-cid-kpaidhwy]>.player{grid-row:1}}@media (width<=600px){.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{grid-template-columns:4em minmax(0,1fr)}.links[data-astro-cid-kpaidhwy]{grid-column:2}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr}}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><p class="kicker"><a href="/episodes/">Episodes</a><span>Episode 11</span><span>40 min</span><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM">Watch on YouTube</a></p><h1>Reverse traversal and query planning</h1><p class="about">Relationships followed both ways in smollerGraph, with labels and types as tokens to make room for a second chain, Cypher that points left, plans that start from a name, and a fair benchmark in Cypher.</p></header><div class="wrap layout" data-astro-cid-kpaidhwy><main data-astro-cid-kpaidhwy><div class="player" data-player="-qo5mnoJxHM" data-title="Reverse traversal and query planning | Building smollerGraph" data-astro-cid-g2mknjow><div class="screen" data-astro-cid-g2mknjow><div class="frame" data-astro-cid-g2mknjow><button type="button" class="start" aria-label="Play Reverse traversal and query planning | Building smollerGraph" data-astro-cid-g2mknjow><img src="/thumbs/ep011-both-ways.329ebf752a.webp" class="astro-g2mknjow" alt="" width="1280" height="720" data-astro-cid-g2mknjow><svg class="play" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="22" height="16" fill="currentColor"></rect><path d="M8 4h2v8h-2zM10 5h2v6h-2zM12 6h2v4h-2zM14 7h2v2h-2z" fill="var(--on-ember)"></path></svg></button></div><button type="button" class="close" aria-label="Close the mini player" data-astro-cid-g2mknjow><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></div></div><script type="module">var e=`https://www.youtube-nocookie.com`,t=document.querySelector(`[data-player]`),n=t?.querySelector(`.screen`),r=t?.querySelector(`.frame`);if(t&&n&&r){let i=document.querySelector(`[data-mini-slot]`),a=(t,n,r=[])=>t.contentWindow?.postMessage(JSON.stringify({event:`command`,func:n,args:r}),e),o=!0,s=!1,c=!1,l=``,u=()=>{if(!s)return;let e=i?.getClientRects().length?i.getBoundingClientRect():null,t=e?`${e.left},${e.top},${e.width},${e.height}`:`corner`;t!==l&&(l=t,n.classList.toggle(`corner`,!e),e?Object.assign(n.style,{left:`${e.left}px`,top:`${e.top}px`,width:`${e.width}px`,height:`${e.height}px`}):n.removeAttribute(`style`)),requestAnimationFrame(u)},d=e=>{s=e,l=``,document.documentElement.classList.toggle(`mini-docked`,e),t.classList.toggle(`away`,e),n.classList.toggle(`docked`,e),e?requestAnimationFrame(u):(n.classList.remove(`corner`),n.removeAttribute(`style`))},f=()=>{let e=!o&&!c;e!==s&&d(e)},p=n=>{let i=r.querySelector(`iframe`);if(i){a(i,`seekTo`,[n,!0]),a(i,`playVideo`);return}let o=document.createElement(`iframe`),s=new URLSearchParams({autoplay:`1`,enablejsapi:`1`,rel:`0`,start:String(Math.floor(n))});o.src=`${e}/embed/${t.dataset.player}?${s}`,o.title=t.dataset.title??``,o.allow=`autoplay; encrypted-media; picture-in-picture; fullscreen`,o.allowFullscreen=!0,r.replaceChildren(o)};t.dataset.follow!==`no`&&new IntersectionObserver(([e])=>{o=e.intersectionRatio>=.5||e.boundingClientRect.top>0,o&&(c=!1),f()},{threshold:[0,.5,1]}).observe(t),t.querySelector(`.start`)?.addEventListener(`click`,()=>p(0)),n.querySelector(`.close`)?.addEventListener(`click`,()=>{let e=r.querySelector(`iframe`);e&&a(e,`pauseVideo`),c=!0,f()}),document.addEventListener(`click`,e=>{let t=e.target.closest(`a[data-seek]`);!t||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),c=!1,p(Number(t.dataset.seek)),f())})}</script><p class="description" data-astro-cid-kpaidhwy>We teach smollerGraph to follow a relationship backwards, from the node it ends at. Its records are full, so labels and relationship types become tokens, as in Neo4j: numbers kept in place of their names, which are kept once each in a separate store. That makes room for a second chain of relationships for each node, those that end at it. Cypher gets relationships that point left, the planner starts from whichever node is cheapest to find and expands both ways from it, and the page shows both chains. Then we make the benchmark against Neo4j and Kùzu fair: all three answer two questions in Cypher, parsing and planning along with the rest, one following relationships out of a person and one following them in.</p><p class="topics muted" data-astro-cid-kpaidhwy>Topics: <a href="/episodes/?topic=storage-and-indexes" data-astro-cid-kpaidhwy>Storage and indexes</a>, <a href="/episodes/?topic=cypher" data-astro-cid-kpaidhwy>Cypher</a>, <a href="/episodes/?topic=performance" data-astro-cid-kpaidhwy>Performance</a></p><section aria-labelledby="code" data-astro-cid-kpaidhwy><h2 class="section-title" id="code" data-astro-cid-kpaidhwy>The code</h2><p class="muted" data-astro-cid-kpaidhwy>Each step on screen is a tag in <a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-kpaidhwy>the database&#39;s repository</a>. The code at the end of the episode is <a href="https://github.com/smollerGraph/smollerGraph/tree/ep011/end" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep011/end</code></a>.</p><ol class="steps" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=321s" data-seek="321" data-astro-cid-kpaidhwy>5:21</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep011/step-1</code><span class="muted" data-astro-cid-kpaidhwy>Making room</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep011/step-1" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep010/end...ep011/step-1" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1038s" data-seek="1038" data-astro-cid-kpaidhwy>17:18</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep011/step-2</code><span class="muted" data-astro-cid-kpaidhwy>Arrows on the left</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep011/step-2" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep011/step-1...ep011/step-2" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1347s" data-seek="1347" data-astro-cid-kpaidhwy>22:27</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep011/step-3</code><span class="muted" data-astro-cid-kpaidhwy>Where a plan starts</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep011/step-3" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep011/step-2...ep011/step-3" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1630s" data-seek="1630" data-astro-cid-kpaidhwy>27:10</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep011/step-4</code><span class="muted" data-astro-cid-kpaidhwy>Both chains in the UI</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep011/step-4" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep011/step-3...ep011/step-4" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1854s" data-seek="1854" data-astro-cid-kpaidhwy>30:54</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep011/step-5</code><span class="muted" data-astro-cid-kpaidhwy>A fair benchmark</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep011/step-5" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep011/step-4...ep011/step-5" data-astro-cid-kpaidhwy>Changes</a></span></li></ol></section><section aria-labelledby="transcript" data-astro-cid-kpaidhwy><div class="transcript" data-astro-cid-kpaidhwy><h2 class="section-title" id="transcript" data-astro-cid-kpaidhwy>Transcript</h2><h3 data-astro-cid-kpaidhwy>Intro</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM" data-seek="0" data-astro-cid-kpaidhwy>0:00</a> Hello and welcome back to episode eleven, where we&#39;re going to teach smollerGraph to follow a relationship backwards, from the node it ends at, and to start a query from whichever of its nodes it can find most quickly. Let&#39;s begin with a quick look at where we&#39;re going to be by the end of the episode.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=17s" data-seek="17" data-astro-cid-kpaidhwy>0:17</a> By the end, smollerGraph is going to answer questions about a family of animals by starting from the family. This query asks for the species of the cat family, Felidae, with their genera, which the page draws around the family. The line at the bottom says it took a fraction of a millisecond on the server. And the plan finds Felidae by its name, and follows its relationships backwards, down to the genera and their species.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=42s" data-seek="42" data-astro-cid-kpaidhwy>0:42</a> On the website of the series, you can find more information about the project. The code is open source on GitHub, tagged at each step of each episode, so that you can follow along, and each episode has a page here, with its chapters and its code.</p><h3 data-astro-cid-kpaidhwy>Last time</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=57s" data-seek="57" data-astro-cid-kpaidhwy>0:57</a> Now, before we get to today&#39;s work, let&#39;s quickly go over what we did last time. Nodes and properties got records of sixty-four bytes, with room for real names, and nodes got a label, which our facts and our Cypher learned to read. Then we loaded the mammals and birds on Wikidata, about twenty-two thousand taxa, from each species up to its class. And the page draws what a query returns on a canvas, and says what each query cost. But a node keeps the relationships that start at it, and no others, so finding the species of a family means going through each species, to see where its relationships lead. Today, smollerGraph learns to follow them the other way too.</p><h3 data-astro-cid-kpaidhwy>Today</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=97s" data-seek="97" data-astro-cid-kpaidhwy>1:37</a> Today, we go from the records on disk up to the planner, and then to a benchmark. Our records are full, so labels and relationship types become tokens, numbers that stand for their names, which makes room in them. With that room, each node gets a second chain, of the relationships that end at it. Cypher gets relationships that point left, and the planner starts from whichever node of a pattern it can find most quickly, and walks from there both ways. Then we make our benchmark against Neo4j and Kùzu fair, with all three asked two questions in Cypher. All right, let&#39;s get started with a question our graph answers slowly today.</p><h3 data-astro-cid-kpaidhwy>One way</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=137s" data-seek="137" data-astro-cid-kpaidhwy>2:17</a> mvGPT, the GPT from the other series on this channel, has started asking smollerGraph for facts. In its episode twenty-four, one of the questions it learned to ask is which species in a family are critically endangered, such as in Manidae, the family of pangolins. On last episode&#39;s code, with the Wikidata graph loaded, let&#39;s ask for the plan of that query, with EXPLAIN. It starts with a label scan of the species, about seventeen thousand of them, and keeps the critically endangered ones. Then it walks two hops up from each of those, to see whether it reaches Manidae. Then we run it, and three pangolins come back, after reading more than thirteen hundred pages. The family is a single node, which the index finds in a few page reads. But a node keeps the relationships that start at it, so a plan can&#39;t go from the family down to its species.</p><h3 data-astro-cid-kpaidhwy>Neo4j and Kùzu</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=188s" data-seek="188" data-astro-cid-kpaidhwy>3:08</a> Neo4j and Kùzu can both follow a relationship from either end, and they go about it in two different ways. Neo4j&#39;s record format puts each relationship in two chains, one for the node it starts at, and one for the node it ends at, with links to the previous and the next relationship in each. A node keeps the first of its chain, which holds its relationships both ways. A node with a lot of relationships gets them split into groups, by type and by direction, so a walk doesn&#39;t step over the ones it doesn&#39;t want. Kùzu keeps its adjacency in compressed sparse row form, as we saw in episode one, and it keeps it twice, once in each direction. So a walk backwards reads the backward copy, which is sorted by the node relationships end at. Our relationships are in chains already, so we&#39;re going to stay close to Neo4j. Each relationship goes into two chains, and each node keeps the first of both, one for the relationships out of it and one for those into it, so a walk one way doesn&#39;t step over the other.</p><h3 data-astro-cid-kpaidhwy>Making room</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=249s" data-seek="249" data-astro-cid-kpaidhwy>4:09</a> For a second chain, each node needs the id of the first relationship that ends at it, and each relationship needs the id of the next one into the node it ends at. That&#39;s four bytes more for each record, and neither has four bytes to spare. A node&#39;s sixty-four bytes are its name, forty-four of them, its label, twelve, and the ids of its first relationship and its first property. A relationship&#39;s thirty-two bytes are its type, sixteen of them, its two nodes, the next relationship out of its start, and its first property. Both spend a lot of their bytes on a name that a lot of records share. About seventeen thousand of our taxa have the label Species, and each relationship has the type PARENT_TAXON. So, like Neo4j, we&#39;re going to keep each label and each type once, in a store of tokens, and give a record the token, a four-byte number, in place of the name. A node&#39;s name gets forty-eight bytes, then come its label&#39;s token and its three ids, first out, first in and first property, which is sixty-four bytes again. And a relationship becomes its type&#39;s token, its two nodes, its next relationship out, its next relationship in, and its first property, twenty-four bytes, a quarter less than it was.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=321s" data-seek="321" data-astro-cid-kpaidhwy>5:21</a> The tokens go in a class of their own, the token store, starting with its header file. In the header, after its guard, we include cstddef and cstdint, for sizes and fixed-width numbers, then functional, for std less, which comes up at the bottom. Map is for a sorted map from names to tokens, optional for a token that may not be there, and string, string view and vector are for the names. Then Abseil&#39;s status, for when a file can&#39;t open, and our record file, from episode two, as a token&#39;s name is going to be a record too. In our namespace, Token ID is a thirty-two-bit number, like the ids of nodes and relationships. A token is a number that stands for a name many records share, such as the label Species, so a record keeps four bytes in place of the name. K no token is all ones, inline constexpr, so the compiler knows its value, and each file that includes the header shares one definition of it. It&#39;s the token for no name, such as the label of a node that hasn&#39;t got one. Token record is a token&#39;s name on disk, and its comment adds that its id in the file is the token, so finding a token&#39;s name needs no search. The name gets thirty-two bytes, and a page holds a hundred and twenty-eight of them. Then the token store class, which keeps names and the tokens that stand for them, in a file of records, and in memory both ways, as there are few of them. Neo4j keeps its labels and relationship types in stores like this one. K max name is the longest name a token can stand for, thirty-one bytes and the zero at its end. Open opens the store in the file at a path, creating it when it isn&#39;t there, and Open temporary uses a file with no name, for the tests, as the record file does. Flush writes its changed pages, and page reads and page writes count them, as the other files do. Add returns the token for a name, adding it the first time, and the name has to fit in k max name bytes. Find returns the token for a name, if the store has one, without adding it. A query looks names up with Find, so a query that asks about a type nobody has used doesn&#39;t add that type to the store. Add is for the facts we load, which bring new labels and types with them. Name goes the other way, from a token to its name, and its comment adds that k no token gives nothing, an empty name, with the conditional operator. In the private part, Load reads the file&#39;s names into memory, once the file is open. Then come the record file and the two directions in memory, and their comment says what they hold: each token&#39;s name, in a vector, where the token is the index, and each name&#39;s token, in a map. The map&#39;s third argument, std less with nothing in its angle brackets, makes its comparisons transparent, so Find can look up a string view without making a string out of it first. In the token store, we include algorithm, for min, and cstring, for the memory functions. Open opens the record file at the path, and once it&#39;s open, loads its names into memory. It returns the status either way, so an error opening the file goes back to the graph, which stops opening its other files, and Open temporary does that for a temporary file. Load empties both directions, then reads each record, from token zero up to the file&#39;s count. Each name goes on the vector, and into the map with its token. A graph with a few labels and types reads a page or two here when it opens. Add looks the name up first, and returns the token it has, if it has one. Otherwise, it fills a record with zeros, copies the name in, cut short at k max name, and appends it to the file, whose new id is the new token, and the name goes into memory, both ways. Find looks the name up in the map, and returns its token, or nullopt when there isn&#39;t one. So with the names in memory, neither Add nor Find reads a page of the file, and a lookup costs a few string comparisons, as a map is a sorted tree. A hash map would hash the name in place of those, but with a handful of names, the difference is too small to measure. And there&#39;s no way to remove a token, as nothing removes a label or a type from a graph yet. In CMake lists dot text, the library gets the new source file, and the test program gets the new test, so ctest runs it with the others. The library is what sg and the tests link against, so both of them get the store. The store&#39;s tests go in a file of their own, token store test, next to the record file&#39;s. It includes the token store&#39;s header first, then cstdio, for remove, which deletes the file an earlier run left, and GoogleTest. Gives each name one token opens a temporary store of labels. Species gets token zero, Genus gets one, and adding Species again gives zero back. Find gives Genus&#39;s token, and nothing for Family, which nobody has added. Name gives Genus back for token one, and an empty name for k no token. Keeps its names in a file adds two types, EATS and LIVES IN, to a store in a file, closes it, and opens it again. LIVES IN still has token one, and token zero is still EATS, so the tokens in a graph&#39;s records keep their names once the graph opens again.</p><h3 data-astro-cid-kpaidhwy>A chain in</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=633s" data-seek="633" data-astro-cid-kpaidhwy>10:33</a> In the graph&#39;s header file, we include the token store, for the token ID and the store&#39;s class. The node record&#39;s comment says what it holds now: its name, its label&#39;s token, the first of the relationships that start at it, the first of those that end at it, and the first of its properties. The name grows from forty-four bytes to forty-eight, the label becomes a token ID, and first in goes after first out. The relationship record&#39;s comment says it holds its type&#39;s token, and two links, the next relationship that starts at from and the next that ends at to. So a relationship is in a chain of each of its nodes, a chain out of the one and a chain into the other. Its type becomes a token ID too, and next in goes after next out, so the record holds six numbers of four bytes each. The static asserts check that a node is still sixty-four bytes, and a relationship twenty-four now. A page holds a hundred and seventy relationships, with sixteen bytes left at its end, as twenty-four doesn&#39;t divide four thousand and ninety-six. We could pad each record to thirty-two bytes, but that would waste eight bytes in each of them, where this wastes sixteen in a page. Direction is an enum class, with out and in, and its comment says what it picks: which of a node&#39;s relationships to follow, those that start at it, or those that end at it. The graph&#39;s comment adds a store each for the tokens of labels and types. K max label and k max type are the token store&#39;s k max name, so a label or a type can be up to thirty-one bytes long, and the facts we load are checked against them, as before. Flush writes the two stores&#39; changed pages to their files too. Neighbours gets a direction, out by default, so the callers from earlier episodes go on walking out, and with in, it follows the relationships that end at the node. Label reads the node&#39;s token and asks the store for its name, and type does that for a relationship, for the page, which shows a relationship&#39;s type. The page counts add the two stores, and the private part gets them, labels and types. In graph, the constructor opens a temporary file for each store, and Open opens the folder&#39;s labels and types files, so a folder holds six files now. Add node starts a node with no token for its label, and with no relationship in, as well as none out. Add relationship is where the second chain comes in, and the new relationship&#39;s id is the record file&#39;s count, as Append is going to put it after the last one. Its type goes through the store, so a type gets its token here, the first time it&#39;s used. Then the start is read, and the comment over it says where the relationship goes: at the front of two chains, the out chain of the node it starts at, and the in chain of the node it ends at. So the relationship&#39;s next out is the start&#39;s first out, the relationship that was at the front of its chain until now. Then the start&#39;s first out becomes the new id, and the start&#39;s record is written back. The comment over the end says why it&#39;s read after the start is written: they&#39;re one node when a relationship goes from a node back to that node. Reading both first would lose the start&#39;s change when the end is written. Its next in is the end&#39;s first in, and the end&#39;s first in becomes the new id. Then the record is appended after the last one, and its id returned. So adding a relationship takes three writes now, where it took two, however long either chain is. Set label adds the label to its store, and keeps its token in the record. In Neighbours, which follows a node&#39;s relationships of one type, the type&#39;s token is looked up first, once for the whole walk. Find returns an optional, which is empty when the store doesn&#39;t have the type. Without a token for the type, no relationship has it, so there are none. Then out says which chain to follow, the first id comes from first out or first in, and each relationship&#39;s type is compared as a number, which is cheaper than comparing two strings. Going out, the neighbour is the node a relationship goes to, and going in, the node it comes from. Then the walk moves on to the next relationship out, or the next in. The name index keeps names as long as a node&#39;s, forty-seven bytes and a zero, so a page of the index holds seventy-eight of them, where it held eighty-five. In the API, the JSON for the page asks the graph for a node&#39;s label and a relationship&#39;s type, by name, as the records hold their tokens. The page goes on showing names, and doesn&#39;t need to know that tokens exist. In the graph&#39;s tests, follows relationships both ways adds the red fox, the tawny owl and the field mouse. The fox and the owl eat the field mouse, and the field mouse eats the wheat. What eats the field mouse is the fox and the owl, in the order they were added, along the chain of relationships that end at it, as the comment says. And what it eats is the wheat, along the chain of those that start at it. LIVES IN, a type no relationship has here, gives no neighbours going in, as the store has no token for it. The next test adds Ouroboros, the snake that eats its own tail, with a relationship from the node back to that node. That&#39;s the case the comment in Add relationship was about, as the start and the end are one record. Following it out and following it in both have to give Ouroboros back, which they wouldn&#39;t if Add relationship read the end before writing the start. Keeps its records in a folder gives the rabbit a label too. After the graph opens again, the clover&#39;s chain in has to lead back to the rabbit, and the rabbit&#39;s label has to come back from the store, by its token.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=964s" data-seek="964" data-astro-cid-kpaidhwy>16:04</a> Let&#39;s build it, and run the tests, the old ones and the new. All forty-seven of them pass, and the walks from earlier episodes find what they found before, on records that hold tokens. We load the Wikidata graph, and the folder has two new files, labels and types. Each is two pages, a header and a page of names. The relationships file is about a quarter smaller than it was, at twenty-four bytes a relationship. With xxd, from the types file&#39;s second page, the first record is token zero, PARENT_TAXON, padded to thirty-two bytes, the single relationship type the Wikidata graph has. And from the relationships file&#39;s second page, relationship zero takes the order of frogmouths up to the birds, Aves. Its type is token zero, then come the frogmouths, node two, and Aves, node zero, and all ones for no next relationship out. Its next in is all ones too, as it was the first relationship to end at Aves. Relationship one starts halfway through the row above, and takes the potoos, node three, up to Aves, and in this row, its next in is zero. So Aves&#39;s chain in, of forty-five orders, ends with relationship one, and then relationship zero, the oldest.</p><h3 data-astro-cid-kpaidhwy>Arrows on the left</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1038s" data-seek="1038" data-astro-cid-kpaidhwy>17:18</a> Cypher writes a relationship that goes from the next node to the one before it with its arrow on the left, as in field mouse, then less than, minus, EATS in brackets, minus, then fox. In the parser&#39;s header file, the relationship pattern&#39;s comment says so: one written that way goes from the next node to this one. A relationship pattern gets a direction, from the graph&#39;s header file, which is out by default. Its comment says it&#39;s which way to follow the relationship from the node before it, out, or in when it&#39;s written with its arrow on the left. That way, the planner can hand the direction to Neighbours as it is. The comment on the query says that relationship i joins node i to node i plus one, as goes from isn&#39;t true of each of them any more. In the parser, parse query reads another relationship while the next token is a minus, or a less than, which is how a left arrow starts. The grammar over parse relationship gets a second line, for the arrow on the left, with no greater than at its end. Parse relationship reads a less than first, when there is one, and sets the direction to in. The lexer from episode seven reads less than and minus as two symbols already, so it needs no change. The type and its number of hops are read as before, between the colon and the closing bracket. After them come the closing bracket and a minus, as before, and when either is missing, it returns false. Then, with direction in, it&#39;s done, and otherwise a greater than has to follow, as an arrow on the left needs none on the right. A relationship written with an arrow at both ends fails then, at the greater than, as the node it expects isn&#39;t there. In the plan&#39;s header file, the comment on an expand adds that with direction in, its rows get the nodes that its relationships come from. A step gets a direction, out by default, which is which of its node&#39;s relationships an expand follows. In plan, the expand that plan query adds is written with designated initialisers, from C++ twenty, which name each field, as in dot kind and dot from. They have to come in the order the struct declares them, and the fields left out, the operator and the value, keep their defaults. So the step gets the relationship&#39;s direction, without writing out the fields between. In Run, an expand passes its direction on to Neighbours. In Explain, the expand&#39;s case gets braces, for a variable of its own. Out says which way the arrow goes, and the comment says so: its arrow points the way the relationships go. Going out, it&#39;s a minus and a bracket, and a bracket and an arrow on the right, as before. Going in, it&#39;s an arrow on the left, then a bracket, and a bracket and a minus. In the parser&#39;s tests, reads a relationship that points left parses who eats the field mouse, from the field mouse. Its single relationship is EATS, with direction in, and the node after it is a, the one it comes from. Says what it expected gets a relationship with an arrow at both ends, which fails at the greater than, nineteen characters in, where an opening bracket should be. In the plan&#39;s tests, expands the way the arrow points plans that query: a seek for the field mouse, then an expand into a, with the arrow on the left. Then follows relationships backwards runs it on the animals, and the comment says what it asks: what eats the field mouse, and what eats what eats the wheat. The red fox and the tawny owl eat the field mouse. And two hops left from the wheat come to the field mouse, and then to the fox and the owl, which eat it.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1253s" data-seek="1253" data-astro-cid-kpaidhwy>20:53</a> Let&#39;s build it, with arrows on the left in the parser, and run the tests, the three new ones among them. All fifty of them pass, the old walks and the new ones. With the Wikidata graph loaded, let&#39;s ask for the genera of Manidae, starting from the family, and following PARENT_TAXON in. There are four of them, the three genera of living pangolins, and Manus, which Wikidata lists with a single species. It reads a dozen pages, as the plan finds the family in the index, and follows its chain in. But written the other way round, with the family on the right, the question about its species still starts with a label scan of the species, as our planner starts from a pattern&#39;s first node, whatever it is.</p><h3 data-astro-cid-kpaidhwy>Where a plan starts</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1296s" data-seek="1296" data-astro-cid-kpaidhwy>21:36</a> Real planners pick where to start from what each start costs. Neo4j and Kùzu estimate it from statistics they keep on the graph, such as how many nodes have each label. Ours is going to follow a simpler rule, in the spirit of last episode&#39;s. A node with a name is the cheapest to find, as the index goes straight to it, then a node with a label, and then any node. So for the pangolins, the plan starts with a seek for Manidae, and its filter on the label, Family. Then it expands to the left end of the pattern, following PARENT_TAXON in, twice, as the pattern asks for two hops. The species&#39; filters come once they have a slot, and their names are returned. The pattern&#39;s relationships point right, from the species to the family, so going from the family to the species, each one is followed the other way, in.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1348s" data-seek="1348" data-astro-cid-kpaidhwy>22:28</a> In the plan&#39;s header file, plan query&#39;s comment says it starts from the node of its pattern that&#39;s cheapest to find. In plan, cost to find says how costly a node is to find, when the plan starts from it. The order has its reasons: a name is found in the index, a label by a scan that keeps fewer rows, and otherwise each node in the graph is a start. So it returns zero for a node with a name, one for a node with a label, and two for any other. A label scan reads each node&#39;s record, as a scan of all the nodes does, and what it saves is the rows it drops, which aren&#39;t expanded. Reversed turns out into in, and in into out, for a relationship followed from its other end. Add expands takes the expands out of plan query, as it&#39;s going to need them twice, once for each end of the pattern. It&#39;s given the query, the relationship, the direction to follow it in, the node it leads to, and the slot it starts from. For each hop, the comment from plan query comes along: each hop is an expand into a slot of its own, the last of them the pattern&#39;s node, and the ones before it nodes it doesn&#39;t name. So a new slot gets the node&#39;s variable on the last hop, and none before it. To is the new slot&#39;s index, and an expand goes from the slot to it, with the relationship&#39;s type and the direction it&#39;s given. Slot moves on to the new one, and once the hops are done, the node&#39;s filters come in, on its slot, and the slot is returned. Over Add expands, the comment says it adds the expands from the node in the slot to the pattern&#39;s node, along the relationship, then the filters on the node, and returns the slot it ends up in. In plan query, the comment over the start says what&#39;s new: the plan starts from the node of the pattern that&#39;s cheapest to find, the first of them when there&#39;s a tie. First is the index of that node, which a loop finds, keeping the first node with the lowest cost, and the start is that node, in place of node zero. The seek, the label scan or the scan of all the nodes come next, as before, with the start&#39;s filters. Then the old loop goes, and the expands it held have moved to Add expands. It went through the relationships from the first one, expanding each of them to the right, which was all a plan could do when it started from node zero. Two loops take its place, one for each end of the pattern. Each of them keeps track of the slot it&#39;s at, as Add expands returns it, so the next relationship starts from the node the last one reached. The comment over them says the plan expands to the pattern&#39;s right end, then to its left end, following each relationship there from the node after it, so the other way. Slot starts at zero, which is the slot the start went into. To the right, from the start&#39;s index up to the last relationship, each one is followed in the direction its pattern gives, to the node after it. Then slot goes back to zero, the start, and to the left, from the start&#39;s index down to one, relationship i minus one leads to node i minus one, and Reversed flips its direction. A pattern that starts at its first node goes to the right and no further, and plans as it did before. In the plan&#39;s tests, the scan test for the meadow becomes starts from the node that&#39;s cheapest to find, as it seeks the meadow now, and expands into its LIVES IN chain. The query is mvGPT&#39;s question about the pangolins, with endangered as the status, the species on the left, two hops of PARENT_TAXON, and the family on the right. The plan is the one we drew, from the seek, through two expands to the left, with a slot for the genus that has no variable, as the pattern doesn&#39;t name it, and then the species&#39; filters. Its seek is on f, the family, with the filter on its label right after it, and the expands are written with their arrows on the left. And the comment over it says why: the family has a name, so the plan finds it in the index, and walks down to its species, in place of scanning each species. Starts in the middle runs a query on the animals, which asks who eats the field mouse, and what the field mouse eats. The name is in the middle of the pattern, so neither end is where the plan starts. The rows have the eater in a&#39;s column and the food in w&#39;s, whichever order the plan found them in. The plan finds the field mouse, goes right to what it eats, then left to what eats it. That&#39;s the wheat for each, and the fox and the owl.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1599s" data-seek="1599" data-astro-cid-kpaidhwy>26:39</a> With the planner built, and the Wikidata graph loaded, let&#39;s run the tests. All fifty-one of them pass, the planner&#39;s new test among them. Then mvGPT&#39;s question about the pangolins again, with EXPLAIN, and its plan starts from a seek for Manidae now, and walks its chain in. Running it, the three pangolins come back after thirty-three pages, where they took more than thirteen hundred, in a few hundredths of a millisecond. That&#39;s about forty times fewer pages, and about forty-five times less time.</p><h3 data-astro-cid-kpaidhwy>Both chains in the UI</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1631s" data-seek="1631" data-astro-cid-kpaidhwy>27:11</a> In the API&#39;s header file, Node JSON answers with a node&#39;s chains out and in now, newest first, each with the node at its other end, as its comment says. In the API, Chain JSON writes a chain of relationships as JSON, and the two chains share it. It&#39;s given the graph, the first id of a chain, and the direction to follow it in. Out says which way it&#39;s going, as in Neighbours, and the JSON it writes is a list, in square brackets. From the first id, it reads each relationship, and the node at its other end is the one it goes to, going out, and the one it comes from, going in. It writes the relationship&#39;s id, with a comma before each but the first, then its type, by name, and its properties, as an object. Then come the other node&#39;s id, its name and its label, so the page can draw it without asking for it, and where the record is kept, its page and its offset. Then the next id is the next out or the next in. The comment over it says what it writes: a chain from its first relationship to its last, which is the order they&#39;re kept in, newest first. Each has its type, its properties, the node at its other end and where it&#39;s kept, and the chain out goes on to each relationship&#39;s next out, and the chain in to its next in. In Node JSON, the loop that wrote the chain out goes, and the JSON gets outgoing, from the node&#39;s first out, and incoming, from its first in, both through Chain JSON. Then the node&#39;s chain of properties follows, as it did before. In index dot html, the button&#39;s label is draw its neighbours, as it&#39;s going to draw them both ways, and the relationships get two lists, out and in, each with a heading. In app dot js, the comment over expand says that double-clicking a node, or the inspector&#39;s button, draws the nodes at the other end of its relationships, those out of it and those into it. Expand takes outgoing and incoming from the record, the two chains. The nodes it draws are the other ends of both. A relationship out is drawn from the node to its other end, and one in from its other end to the node, so the arrows on the canvas point the way the relationships go. In inspect, the comment adds the chains out and in, and a loop fills both lists, each a pair of a chain&#39;s name and its arrow, so the two lists share their code. Each list gets a line for each relationship in its chain, newest first, as the server sends them. Each line has the type, an arrow pointing right for out and left for in, and the other node&#39;s name, with where the record is kept under it.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1781s" data-seek="1781" data-astro-cid-kpaidhwy>29:41</a> Back in the browser, the page at the end of this step opens on the dog family, as before, which the plan finds from Canidae now. Let&#39;s search for the cat family, Felidae, and pick it, which draws the family and opens its record. Its chain out has a single relationship, to its order, Carnivora. Its chain in has the fourteen genera of cats, from Lynx and the cheetah&#39;s genus down, newest first. And Expand draws its neighbours, which are the order above it, and the genera below it, with their arrows pointing at the family.</p><h3 data-astro-cid-kpaidhwy>A fair benchmark</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1814s" data-seek="1814" data-astro-cid-kpaidhwy>30:14</a> In episode seven, we said we&#39;d make our benchmark against Neo4j and Kùzu fair, and it&#39;s time. Since episode three, sg bench has timed a walk, which goes straight to the graph, while Neo4j and Kùzu were each given a query in Cypher, with the name as a parameter. Kùzu plans it on each call, and Neo4j plans it once, and takes the plan from its query cache after that. So sg bench is going to time Cypher too, parsing and planning each query as well as running it. And now that our relationships go both ways, each database answers two questions from a thousand people: how many people are two hops of KNOWS away, following relationships out of the person, and following them in.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1855s" data-seek="1855" data-astro-cid-kpaidhwy>30:55</a> In main, we include Abseil&#39;s str cat, and str replace, for putting a name into a query. The usage line says sg bench takes a query with dollar name in it now, in place of a type and a number of hops. Count rows is new, and it&#39;s what the benchmark times for each start. It takes the graph and the query&#39;s text, and returns a status or, which holds either a number or an error. It parses the query, as sg query does, and returns the parser&#39;s error when the text isn&#39;t a query our subset has. Then it plans it, returning the planner&#39;s error when there is one, and otherwise it runs the plan, and returns how many rows came back. Its comment sums that up in a single line, over the function. It&#39;s called twice for each start, once to warm up, and once on the clock, so a start whose query fails is caught before any timing. Bench takes the query&#39;s text in place of a type and a number of hops. Its comment says what it does now: it times a query in our subset of Cypher, from each node named in the file, after a first pass that warms the system&#39;s caches, and prints the times as JSON. Our Cypher has no parameters, so each name goes into the query in place of dollar name, in quotes, and each query is parsed and planned, as well as run. Bench reads the names into a list of queries, each made with str replace all, which swaps dollar name for the name in single quotes. The first pass warms the caches, as before, and checks that each query can be answered, too, so a mistake in the query stops the benchmark with its error. The total of the rows starts at zero, and the list of times and the count of pages read before it are as they were. Then the timed pass parses, plans and runs each query again, between the two readings of the clock. In place of a walk from a node, the clock covers the lexer, the parser and the planner now, as it would for a query from a client. Each query&#39;s text was made before the clock started, so putting the name in isn&#39;t timed. It counts the rows with value or, which gives zero for an error, as there can&#39;t be one by then, and adds them up as the results. Main takes four arguments for bench now, and passes the query on. In make friends, each person gets a line of their own first, with the label Person, which they have in Neo4j and Kùzu too, as the comment says. Kùzu keeps people in a table named Person, and Neo4j&#39;s import gives them the label, so the three databases can match one pattern. Then the benchmark script, which is where the questions are asked. The docstring at its top says what it does now. It loads the friends graph into each database, as before, and then asks each of them two questions, from each person in the starts file, three times over. The questions are written in Cypher for all three, and it writes the medians. The questions are how many people are two hops of KNOWS away, following them out of the person, and into them. RUNS stays at three runs for each database. The old question, CYPHER, goes, as there are two of them now, and a part of each that differs between the databases. Questions holds the two patterns, out and in, which are one pattern written with the start&#39;s name at either end. Our Cypher has no count yet, so smollerGraph returns each of the people once, with RETURN DISTINCT, and the rows are counted. Neo4j and Kùzu return a count, so each pattern is followed by COUNT for them, and by ROWS for us. In the smollerGraph function, the load is timed as before, from outside sg, with the folder removed first. Then measured becomes a dictionary, with an entry for each question. For each of them, it runs sg bench with the question&#39;s pattern and ROWS, reads the JSON it prints, and keeps the results, the median and the ninety-fifth percentile, which is what the other two report. The time it took to open the graph, and the number of queries, which sg bench prints too, are left out. The ninety-fifth percentile is the time that ninety-five in a hundred queries stay under, which shows the slow ones that a median hides. In Kùzu&#39;s function, each question gets a timing of its own, through the connection&#39;s execute, with the question&#39;s pattern and COUNT, and the name as a parameter, as before. Neo4j&#39;s function does that through a session of its driver, over Neo4j&#39;s network protocol. In main, each database&#39;s results start with the median of its three loads, as r, which is what the line it prints is going to read from. Then, for each question, it checks that the three runs gave one answer. When a database answered differently from run to run, the comparison stops there, and says which database it was. Otherwise, it keeps the median of each measure across the runs, under the question&#39;s name. So a database&#39;s results end up with its load, then out and in, each with its results, its median and its ninety-fifth percentile. It prints a line for each database, with its load and the median of each question, in microseconds, padded so the three lines make columns. Then it checks that the three databases agree on both questions, and prints how many people they found, from smollerGraph&#39;s results, as all three are equal by then, before it writes the results.</p><h3 data-astro-cid-kpaidhwy>Two hops in</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=2169s" data-seek="2169" data-astro-cid-kpaidhwy>36:09</a> Before we measure the three of them, here&#39;s what the second question used to cost us. On last episode&#39;s code, with the friends graph from episode three loaded, a hundred thousand people and a million relationships, let&#39;s ask who&#39;s two hops of KNOWS into the first of our thousand people. The plan has to scan each person, and walk two hops out of each, to find the ones that reach them. It takes about a second, and reads over nine thousand pages, to find seventy-eight people.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=2198s" data-seek="2198" data-astro-cid-kpaidhwy>36:38</a> Now let&#39;s run the comparison on this episode&#39;s code, with nothing else busy on the machine. It loads the friends into each database, asks both questions from a thousand people, three times over, and runs Neo4j in Docker, so it takes a couple of minutes. SmollerGraph answers each question in tens of microseconds, with parsing and planning, about twenty-eight going out and thirty-seven going in. Kùzu takes over a millisecond for each, and Neo4j a little under a millisecond going out, and less going in. And the three agree on both answers, about a hundred thousand people each way, counting each person once for each start.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=2238s" data-seek="2238" data-astro-cid-kpaidhwy>37:18</a> Here are the medians of the two questions side by side. Going out, smollerGraph is still a lot quicker than the other two, with the parser and the planner in the timing. It&#39;s about twenty-eight microseconds, where the walk took about six in episode five, so parsing, planning, checking labels and keeping distinct names cost us most of the time. Going in, it&#39;s about thirty-seven microseconds, where a scan took about a second. Neo4j&#39;s times still include a trip over its network protocol to a container, and Kùzu&#39;s a call from Python, while ours are measured inside sg, so we&#39;re not claiming to be faster than either. Both questions now cost us a similar amount, whichever end of the pattern has the name.</p><h3 data-astro-cid-kpaidhwy>What&#39;s missing</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=2280s" data-seek="2280" data-astro-cid-kpaidhwy>38:00</a> Relationships both ways leave a few things out, and some of them are worth knowing about. A node&#39;s chain holds each of its relationships of one direction, whatever their type, so a walk along one type steps over the others, which Neo4j avoids with its groups by type. A query whose pattern has no name still scans, where an index on a label or a property would go straight to the nodes. Our planner picks its start by a rule, where Neo4j and Kùzu estimate how many rows each start gives, from statistics on the graph. And the graph is still written by sg load, all at once, while a graph that&#39;s written to needs to survive a crash part way through a write, which is what a write-ahead log is for.</p><h3 data-astro-cid-kpaidhwy>Wrap-up</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=2320s" data-seek="2320" data-astro-cid-kpaidhwy>38:40</a> So, today smollerGraph learned to follow relationships both ways. Labels and relationship types became tokens, kept once each in a store of their own, which made room in the records. Each relationship is in two chains now, one out of the node it starts at and one into the node it ends at. Cypher reads relationships that point left, and the planner starts from the node it can find most quickly, and expands both ways from it. The page shows both chains, and expands a node both ways. And measured in Cypher against Neo4j and Kùzu, a question from either end of the pattern costs us tens of microseconds.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=2358s" data-seek="2358" data-astro-cid-kpaidhwy>39:18</a> This is going to be an evolving project, so I&#39;d love to hear from you. Let me know in the comments which questions you&#39;d ask the animals from the other end, and if you&#39;d like to follow along, subscribe to the channel. I hope you find this useful, and thanks for watching.</p></div></section></main><aside aria-labelledby="chapters" data-astro-cid-kpaidhwy><div class="mini-slot" data-mini-slot data-astro-cid-kpaidhwy></div><h2 class="section-title" id="chapters" data-astro-cid-kpaidhwy>Chapters</h2><ol class="chapters" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM" data-seek="0" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:00</span><span data-astro-cid-kpaidhwy>Intro</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=56s" data-seek="56" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:56</span><span data-astro-cid-kpaidhwy>Last time</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=97s" data-seek="97" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:37</span><span data-astro-cid-kpaidhwy>Today</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=136s" data-seek="136" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>2:16</span><span data-astro-cid-kpaidhwy>One way</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=187s" data-seek="187" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>3:07</span><span data-astro-cid-kpaidhwy>Neo4j and Kùzu</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=249s" data-seek="249" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>4:09</span><span data-astro-cid-kpaidhwy>Making room</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=632s" data-seek="632" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>10:32</span><span data-astro-cid-kpaidhwy>A chain in</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1038s" data-seek="1038" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>17:18</span><span data-astro-cid-kpaidhwy>Arrows on the left</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1296s" data-seek="1296" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>21:36</span><span data-astro-cid-kpaidhwy>Where a plan starts</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1630s" data-seek="1630" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>27:10</span><span data-astro-cid-kpaidhwy>Both chains in the UI</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=1813s" data-seek="1813" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>30:13</span><span data-astro-cid-kpaidhwy>A fair benchmark</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=2169s" data-seek="2169" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>36:09</span><span data-astro-cid-kpaidhwy>Two hops in</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=2279s" data-seek="2279" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>37:59</span><span data-astro-cid-kpaidhwy>What&#39;s missing</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=-qo5mnoJxHM&amp;t=2320s" data-seek="2320" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>38:40</span><span data-astro-cid-kpaidhwy>Wrap-up</span></a></li></ol></aside></div><nav class="wrap pager" aria-label="Episodes" data-astro-cid-kpaidhwy><a class="prev" href="/ep010-a-real-graph/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>← Episode 10</span><span data-astro-cid-kpaidhwy>Canvas vs SVG for drawing a Wikidata graph</span></a><a class="next" href="/ep012-shortest-paths/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>Episode 12 →</span><span data-astro-cid-kpaidhwy>Shortest paths in a graph database</span></a></nav><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html>

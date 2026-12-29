@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Episodes | smollerGraph</title><meta name="description" content="The episodes of smollerGraph, the latest first or in episode order, and by topic. A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph."><link rel="canonical" href="https://smollergraph.github.io/episodes/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="website"><meta property="og:title" content="Episodes"><meta property="og:description" content="The episodes of smollerGraph, the latest first or in episode order, and by topic. A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph."><meta property="og:url" content="https://smollergraph.github.io/episodes/"><meta property="og:locale" content="en_GB"><meta name="twitter:card" content="summary"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.card[data-astro-cid-p5rwydxy]{height:100%;color:inherit;background:var(--surface);border:1px solid var(--line);box-shadow:6px 6px 0 var(--surface-2);flex-direction:column;text-decoration:none;transition:transform .12s,border-color .12s;display:flex;position:relative}.card[data-astro-cid-p5rwydxy]:hover,.card[data-astro-cid-p5rwydxy]:focus-within{color:inherit;border-color:var(--ember);transform:translate(-2px,-2px)}.thumb[data-astro-cid-p5rwydxy]{aspect-ratio:16/9;background:#000;overflow:hidden}.thumb[data-astro-cid-p5rwydxy] img[data-astro-cid-p5rwydxy]{object-fit:cover;width:100%;height:100%;display:block}.placeholder[data-astro-cid-p5rwydxy]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;height:100%;padding:16px;display:grid}.placeholder[data-astro-cid-p5rwydxy] span[data-astro-cid-p5rwydxy]{font-size:clamp(1.8rem,4vw,2.4rem)}.body[data-astro-cid-p5rwydxy]{flex-direction:column;flex:1;gap:8px;padding:18px 20px 20px;display:flex}.tags[data-astro-cid-p5rwydxy]>[data-astro-cid-p5rwydxy]{border-width:2px;font-size:.95rem}h3[data-astro-cid-p5rwydxy]{margin:4px 0 0;font-size:1.2rem;font-weight:700}.link[data-astro-cid-p5rwydxy]{color:inherit;text-decoration:none}.link[data-astro-cid-p5rwydxy]:after{content:"";position:absolute;inset:0}.link[data-astro-cid-p5rwydxy]:focus-visible{outline:none}.sub[data-astro-cid-p5rwydxy]{color:var(--muted);margin:0;font-size:.95rem}.foot[data-astro-cid-p5rwydxy]{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px;margin-top:auto;padding-top:6px;display:flex}.meta[data-astro-cid-p5rwydxy]{color:var(--faint);margin:0;font-size:.875rem}.extra[data-astro-cid-p5rwydxy]{z-index:1;position:relative}.extra[data-astro-cid-p5rwydxy]:empty{display:none}}
+@layer aphrodite{main[data-astro-cid-6m2tr5w5]{padding-top:40px;scroll-margin-top:0}.list-head[data-astro-cid-6m2tr5w5]{flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:16px 32px;margin-bottom:28px;display:flex}.order[data-astro-cid-6m2tr5w5]{box-shadow:4px 4px 0 var(--button-2-shadow,var(--button-shadow,var(--shadow)));margin-left:auto;display:flex}.order[data-astro-cid-6m2tr5w5][hidden]{display:none}.order[data-astro-cid-6m2tr5w5] button[data-astro-cid-6m2tr5w5]{font:inherit;color:var(--button-2-fg,inherit);background:var(--button-2-bg,var(--surface-2));cursor:pointer;border:0;border-radius:0;padding:7px 14px;font-size:.95rem;transition:background-color .12s}.order[data-astro-cid-6m2tr5w5] button[data-astro-cid-6m2tr5w5]:hover{background:var(--button-2-hover,var(--line))}.order[data-astro-cid-6m2tr5w5] button[data-astro-cid-6m2tr5w5][aria-pressed=true]{color:var(--button-fg,var(--on-ember));background:var(--button-bg,var(--ember))}.topics-nav[data-astro-cid-6m2tr5w5]{flex:480px}.topics[data-astro-cid-6m2tr5w5]{flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none;display:flex}.topics[data-astro-cid-6m2tr5w5] a[data-astro-cid-6m2tr5w5]{color:inherit;background:var(--surface);border:2px solid var(--line);justify-content:space-between;align-items:baseline;gap:12px;padding:8px 12px;text-decoration:none;display:flex}.topics[data-astro-cid-6m2tr5w5] a[data-astro-cid-6m2tr5w5]:hover{color:inherit;border-color:var(--ember)}.topics[data-astro-cid-6m2tr5w5] a[data-astro-cid-6m2tr5w5][aria-current]{color:var(--on-ember);background:var(--ember);border-color:var(--ember)}@media (width<=900px){.topics[data-astro-cid-6m2tr5w5] a[data-astro-cid-6m2tr5w5]{padding:6px 10px;font-size:.95rem}}.grid[data-astro-cid-6m2tr5w5]{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));align-content:start;gap:28px;margin:0;padding:0;list-style:none;display:grid}.grid[data-astro-cid-6m2tr5w5]>[data-astro-cid-6m2tr5w5][hidden]{display:none}.empty[data-astro-cid-6m2tr5w5]{color:var(--muted)}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" aria-current="page" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><h1>Episodes</h1></header><main class="wrap" id="episodes" data-astro-cid-6m2tr5w5><div class="list-head" data-astro-cid-6m2tr5w5><nav class="topics-nav" aria-label="Topics" data-astro-cid-6m2tr5w5><ul class="topics" data-astro-cid-6m2tr5w5><li data-astro-cid-6m2tr5w5><a href="/episodes/" data-topic="" aria-current="true" data-astro-cid-6m2tr5w5>All</a></li><li data-astro-cid-6m2tr5w5><a href="/episodes/?topic=graph-databases" data-topic="graph-databases" data-astro-cid-6m2tr5w5>Graph databases</a></li><li data-astro-cid-6m2tr5w5><a href="/episodes/?topic=storage-and-indexes" data-topic="storage-and-indexes" data-astro-cid-6m2tr5w5>Storage and indexes</a></li><li data-astro-cid-6m2tr5w5><a href="/episodes/?topic=cypher" data-topic="cypher" data-astro-cid-6m2tr5w5>Cypher</a></li><li data-astro-cid-6m2tr5w5><a href="/episodes/?topic=graph-algorithms" data-topic="graph-algorithms" data-astro-cid-6m2tr5w5>Graph algorithms</a></li><li data-astro-cid-6m2tr5w5><a href="/episodes/?topic=machine-learning-on-graphs" data-topic="machine-learning-on-graphs" data-astro-cid-6m2tr5w5>Machine learning on graphs</a></li><li data-astro-cid-6m2tr5w5><a href="/episodes/?topic=performance" data-topic="performance" data-astro-cid-6m2tr5w5>Performance</a></li><li data-astro-cid-6m2tr5w5><a href="/episodes/?topic=visualization" data-topic="visualization" data-astro-cid-6m2tr5w5>Visualization</a></li><li data-astro-cid-6m2tr5w5><a href="/episodes/?topic=tooling-and-deployment" data-topic="tooling-and-deployment" data-astro-cid-6m2tr5w5>Tooling and deployment</a></li></ul><p class="visually-hidden" aria-live="polite" data-shown data-astro-cid-6m2tr5w5></p></nav><div class="order" role="group" aria-label="Order" data-order hidden data-astro-cid-6m2tr5w5><button type="button" data-order-by="latest" aria-pressed="true" data-astro-cid-6m2tr5w5>Latest</button><button type="button" data-order-by="episodes" aria-pressed="false" data-astro-cid-6m2tr5w5>Episode order</button></div></div><ol class="grid" data-astro-cid-6m2tr5w5><li data-topics="tooling-and-deployment" data-index="23" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep024-android-app.ae5c8a5092.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep024-android-app/" data-astro-cid-p5rwydxy>Embedding a C++ database in an Android app</a></h3><p class="sub" data-astro-cid-p5rwydxy>smollerGraph inside Friends, an ordinary Android app, with the library fetched by CMake, built with the NDK, reached from Java through JNI, and packed into an APK without Gradle, the crash on its first launch, the people you might know as friends of friends, and the graph copied off the phone for sg.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>50 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="tooling-and-deployment" data-index="22" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep023-gdb.aac9948eac.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep023-gdb/" data-astro-cid-p5rwydxy>Debugging a C++ database with GDB</a></h3><p class="sub" data-astro-cid-p5rwydxy>GDB on smollerGraph&#39;s own code, in Docker on a Mac, with printers that make a plan print as EXPLAIN does, breakpoints with conditions and commands, a watchpoint on a dirty page, a live server and a core dump whose error message turned out to be wrong.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>35 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics data-index="21" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep022-coverage.45e16345f5.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep022-coverage/" data-astro-cid-p5rwydxy>Test coverage in C++ with Clang and llvm-cov</a></h3><p class="sub" data-astro-cid-p5rwydxy>Which of smollerGraph&#39;s code its tests run, measured with Clang&#39;s source-based coverage, the tests that were missing for sg, its server and the library, two bugs they found, and a report published with the API docs.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>28 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="tooling-and-deployment" data-index="20" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep021-downloads.a20823fa22.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep021-downloads/" data-astro-cid-p5rwydxy>Cross-platform C++ releases with GitHub Actions</a></h3><p class="sub" data-astro-cid-p5rwydxy>sg built and tested for Linux, macOS and Windows, and the explorer for any web server, each packed by CPack and released by GitHub Actions from a version&#39;s tag, with checksums and attestations.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>26 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="tooling-and-deployment" data-index="19" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep020-a-library.ebb32e3f74.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep020-a-library/" data-astro-cid-p5rwydxy>Packaging a C++ library for CMake FetchContent</a></h3><p class="sub" data-astro-cid-p5rwydxy>smollerGraph as a library another CMake project fetches, with its tests, tools and docs kept to its own build, its headers in include/smollergraph, a query in one call, a consumer project built in CI, and a version to pin.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>15 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="cypher graph-algorithms visualization" data-index="18" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep019-attack-paths.2765c70dd7.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep019-attack-paths/" data-astro-cid-p5rwydxy>Active Directory attack paths in a graph database</a></h3><p class="sub" data-astro-cid-p5rwydxy>A made-up company&#39;s Active Directory as a graph, and Cypher that follows several relationship types at once, so smollerGraph finds the paths from an account to Domain Admins, the way BloodHound does, in the browser too.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>25 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="visualization tooling-and-deployment" data-index="17" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep018-in-a-browser.9de338fb9e.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep018-in-a-browser/" data-astro-cid-p5rwydxy>Graph database in a browser</a></h3><p class="sub" data-astro-cid-p5rwydxy>smollerGraph&#39;s library compiled to WebAssembly with Emscripten, unchanged, so the explorer runs in a browser tab on a graph it builds from Wikidata&#39;s facts as the page opens, published with the API docs on GitHub Pages.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>23 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="tooling-and-deployment" data-index="16" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep017-decision-records.c6bf2f621e.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep017-decision-records/" data-astro-cid-p5rwydxy>Architecture decision records for our graph database</a></h3><p class="sub" data-astro-cid-p5rwydxy>Architecture decision records for smollerGraph, from its first episode&#39;s adjacency to last time&#39;s docs, each with what forced the choice, what lost to it and what it costs, and how a team proposes, accepts and supersedes them.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>13 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="tooling-and-deployment" data-index="15" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep016-api-docs.7505ed31ac.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep016-api-docs/" data-astro-cid-p5rwydxy>API docs from comments we already wrote</a></h3><p class="sub" data-astro-cid-p5rwydxy>smollerGraph&#39;s API docs, made by Doxygen from the comments already in its headers, built in Docker as CI builds them, and published on GitHub Pages from the public repository.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>10 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="machine-learning-on-graphs" data-index="14" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep015-graph-neural-network.e98810597c.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep015-graph-neural-network/" data-astro-cid-p5rwydxy>A graph neural network on a graph database</a></h3><p class="sub" data-astro-cid-p5rwydxy>A small graph neural network for smollerGraph, a GraphSAGE in PyTorch that learns which species are threatened from their relatives, trained on the graph sg export writes, with its predictions loaded back for Cypher to ask about.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>21 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="machine-learning-on-graphs visualization" data-index="13" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep014-embeddings.b704fe3ae4.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep014-embeddings/" data-astro-cid-p5rwydxy>FastRP node embeddings in a graph database</a></h3><p class="sub" data-astro-cid-p5rwydxy>Node embeddings in smollerGraph with FastRP, as Neo4j&#39;s Graph Data Science library computes them, the most similar nodes by cosine, embeddings kept on disk, and a page that draws a node&#39;s nearest.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>22 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="cypher graph-algorithms visualization" data-index="12" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep013-cheapest-paths.f3e0489dfd.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep013-cheapest-paths/" data-astro-cid-p5rwydxy>Dijkstra&#39;s algorithm in a graph database</a></h3><p class="sub" data-astro-cid-p5rwydxy>Weighted relationships and cheapest paths in smollerGraph, with Dijkstra&#39;s algorithm and a priority queue, then from both ends, Kùzu&#39;s WSHORTEST in Cypher, and weights on the page.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>28 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="cypher graph-algorithms visualization" data-index="11" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep012-shortest-paths.24edf300de.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep012-shortest-paths/" data-astro-cid-p5rwydxy>Shortest paths in a graph database</a></h3><p class="sub" data-astro-cid-p5rwydxy>Shortest paths in smollerGraph, with a breadth-first search that keeps each node&#39;s parent, then two of them that meet in the middle, shortestPath in Cypher as Neo4j writes it, and a path drawn on the page.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>34 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="storage-and-indexes cypher performance" data-index="10" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep011-both-ways.329ebf752a.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep011-both-ways/" data-astro-cid-p5rwydxy>Reverse traversal and query planning</a></h3><p class="sub" data-astro-cid-p5rwydxy>Relationships followed both ways in smollerGraph, with labels and types as tokens to make room for a second chain, Cypher that points left, plans that start from a name, and a fair benchmark in Cypher.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>40 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="storage-and-indexes performance visualization" data-index="9" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep010-a-real-graph.aef6b7e4f8.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep010-a-real-graph/" data-astro-cid-p5rwydxy>Canvas vs SVG for drawing a Wikidata graph</a></h3><p class="sub" data-astro-cid-p5rwydxy>Mammals and birds from Wikidata in smollerGraph, with room in its records for real names and a label, and a page that draws what a query returns on a canvas, measured against SVG.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>42 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="storage-and-indexes cypher" data-index="8" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep009-properties.796c6e0761.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep009-properties/" data-astro-cid-p5rwydxy>Property graph storage and WHERE in C++</a></h3><p class="sub" data-astro-cid-p5rwydxy>Properties for smollerGraph&#39;s nodes and relationships, in a chain of records on disk, loaded from facts, asked about with WHERE, and shown in the inspector.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>38 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="tooling-and-deployment" data-index="7" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep008-deploy.1fd0377c22.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep008-deploy/" data-astro-cid-p5rwydxy>Deploying a graph database to a VPS with Docker</a></h3><p class="sub" data-astro-cid-p5rwydxy>smollerGraph on a VPS, sent over SSH and run with Docker Compose, with Caddy serving the page in front of the database.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>9 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="cypher" data-index="6" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep007-cypher-subset.2d921a6823.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep007-cypher-subset/" data-astro-cid-p5rwydxy>Writing a Cypher query parser and planner in C++</a></h3><p class="sub" data-astro-cid-p5rwydxy>A subset of Cypher for smollerGraph, from tokens to a parser, a plan and its rows, in sg query and in the UI.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>28 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="storage-and-indexes performance" data-index="5" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep006-name-index.9498c28d09.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep006-name-index/" data-astro-cid-p5rwydxy>B+ tree index in C++ to find a node by name</a></h3><p class="sub" data-astro-cid-p5rwydxy>An index on names for smollerGraph, a B+ tree in pages through the buffer pool, so opening a graph no longer reads each node.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>21 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="storage-and-indexes performance" data-index="4" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep005-buffer-pool.e9a6436374.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep005-buffer-pool/" data-astro-cid-p5rwydxy>Database buffer pool in C++ to keep pages in memory</a></h3><p class="sub" data-astro-cid-p5rwydxy>A buffer pool for smollerGraph, with frames, a page table, pins, dirty pages and the clock, and what it does to a million relationships.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>22 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="visualization tooling-and-deployment" data-index="3" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep004-drawing-the-graph.24c46280d6.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep004-drawing-the-graph/" data-astro-cid-p5rwydxy>Graph visualization in the browser with D3.js</a></h3><p class="sub" data-astro-cid-p5rwydxy>cpplint, clang-tidy and Abseil&#39;s Status for smollerGraph, then a UI, with sg serve answering HTTP and a page that draws the graph with D3, walks it a hop at a time, and shows each node&#39;s record on disk.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>49 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="graph-databases performance" data-index="2" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep003-how-slow-is-it.7a7cba7ff3.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep003-how-slow-is-it/" data-astro-cid-p5rwydxy>Graph database benchmark of Neo4j vs Kùzu</a></h3><p class="sub" data-astro-cid-p5rwydxy>A first benchmark on a million relationships, with the same two-hop question asked of smollerGraph, Neo4j and Kùzu.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>20 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="storage-and-indexes" data-index="1" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep002-pages-on-disk.d24280e464.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep002-pages-on-disk/" data-astro-cid-p5rwydxy>Graph database in C++ with pages on disk</a></h3><p class="sub" data-astro-cid-p5rwydxy>The graph moves from memory into files of 4 KiB pages, with fixed-size records for nodes and relationships, so it outlives the program.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>29 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li><li data-topics="graph-databases" data-index="0" data-astro-cid-6m2tr5w5><article class="card" data-astro-cid-p5rwydxy><div class="thumb" data-astro-cid-p5rwydxy><img src="/thumbs/ep001-graph-databases.3c2d92ba2a.webp" class="astro-p5rwydxy" alt="" loading="lazy" decoding="async" width="1280" height="720" data-astro-cid-p5rwydxy></div><div class="body" data-astro-cid-p5rwydxy><h3 data-astro-cid-p5rwydxy><a class="link" href="/ep001-graph-databases/" data-astro-cid-p5rwydxy>How graph databases like Neo4j and Kùzu work</a></h3><p class="sub" data-astro-cid-p5rwydxy>Before we build one in C++, why graphs, where the series is heading, and how Neo4j and Kùzu store a graph and run a query.</p><div class="foot" data-astro-cid-p5rwydxy><p class="meta" data-astro-cid-p5rwydxy>33 min</p><div class="extra" data-astro-cid-p5rwydxy></div></div></div></article></li></ol></main><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html><script type="module">var e=[...document.querySelectorAll(`a[data-topic]`)],t=[...document.querySelectorAll(`li[data-topics]`)],n=document.querySelector(`[data-shown]`);function r(r){let i=e.find(e=>e.dataset.topic===r)??e[0],a=0;for(let e of t)e.hidden=!!i.dataset.topic&&!e.dataset.topics.split(` `).includes(i.dataset.topic),e.hidden||a++;for(let t of e)t===i?t.setAttribute(`aria-current`,`true`):t.removeAttribute(`aria-current`);n&&(n.textContent=`${a} episode${a===1?``:`s`}${i.dataset.topic?`: ${i.firstChild.textContent.trim()}`:``}`)}var i=document.querySelector(`ol.grid`),a=document.querySelector(`[data-order]`),o=[...document.querySelectorAll(`button[data-order-by]`)];function s(e){let n=e===`episodes`,r=e=>Number(e.dataset.index)*(n?1:-1);i.append(...[...t].sort((e,t)=>r(e)-r(t)));for(let e of o)e.setAttribute(`aria-pressed`,String(e.dataset.orderBy===(n?`episodes`:`latest`)))}if(i&&a){a.hidden=!1;for(let e of o)e.addEventListener(`click`,()=>{s(e.dataset.orderBy);let t=new URL(location.href);e.dataset.orderBy===`episodes`?t.searchParams.set(`order`,`episodes`):t.searchParams.delete(`order`),history.replaceState(null,``,t)});new URLSearchParams(location.search).get(`order`)===`episodes`&&s(`episodes`)}if(e.length){for(let t of e)t.addEventListener(`click`,e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault(),r(t.dataset.topic);let n=new URL(location.href);t.dataset.topic?n.searchParams.set(`topic`,t.dataset.topic):n.searchParams.delete(`topic`),history.replaceState(null,``,n)});r(new URLSearchParams(location.search).get(`topic`)??``)}</script>

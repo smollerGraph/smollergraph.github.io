@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Packaging a C++ library for CMake FetchContent | smollerGraph</title><meta name="description" content="smollerGraph as a library another CMake project fetches, with its tests, tools and docs kept to its own build, its headers in include/smollergraph, a query in one call, a consumer project built in CI, and a version to pin."><link rel="canonical" href="https://smollergraph.github.io/ep020-a-library/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="video.episode"><meta property="og:title" content="Packaging a C++ library for CMake FetchContent"><meta property="og:description" content="smollerGraph as a library another CMake project fetches, with its tests, tools and docs kept to its own build, its headers in include/smollergraph, a query in one call, a consumer project built in CI, and a version to pin."><meta property="og:url" content="https://smollergraph.github.io/ep020-a-library/"><meta property="og:locale" content="en_GB"><meta property="og:image" content="https://smollergraph.github.io/thumbs/ep020-a-library.ebb32e3f74.jpg"><meta property="og:image:alt" content="Packaging a C++ library for CMake FetchContent | Building smollerGraph"><meta name="twitter:card" content="summary_large_image"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"Packaging a C++ library for CMake FetchContent | Building smollerGraph","description":"smollerGraph becomes a library that another CMake project can fetch with FetchContent, as it would fetch Abseil, and link. A small separate project shows what that was like at first, with our tests, sg and the docs' theme coming along, 72 tests in its ctest, and a path that pointed into the other project. CMake's PROJECT_IS_TOP_LEVEL keeps the rest to smollerGraph's own build, an ALIAS target gives it a name to link, target_compile_features asks for C++20 at least, the headers move to include/smollergraph, and Execute runs a query in one call. CI builds the consumer on each change, a decision record says why, and the release gets a version tag to pin, v0.20.0. nanoMMO, the MMO from the other series, is going to use it at some point, to check its game content as a graph.","thumbnailUrl":["https://smollergraph.github.io/thumbs/ep020-a-library.ebb32e3f74.jpg"],"uploadDate":"2026-11-20","duration":"PT0H15M17S","embedUrl":"https://www.youtube.com/embed/b6ecUgS6UYc","url":"https://www.youtube.com/watch?v=b6ecUgS6UYc","hasPart":[{"@type":"Clip","name":"Intro","startOffset":0,"endOffset":47,"url":"https://www.youtube.com/watch?v=b6ecUgS6UYc"},{"@type":"Clip","name":"Last time","startOffset":47,"endOffset":83,"url":"https://www.youtube.com/watch?v=b6ecUgS6UYc&t=47s"},{"@type":"Clip","name":"Why a library","startOffset":83,"endOffset":121,"url":"https://www.youtube.com/watch?v=b6ecUgS6UYc&t=83s"},{"@type":"Clip","name":"From the other side","startOffset":121,"endOffset":286,"url":"https://www.youtube.com/watch?v=b6ecUgS6UYc&t=121s"},{"@type":"Clip","name":"The library and nothing else","startOffset":286,"endOffset":461,"url":"https://www.youtube.com/watch?v=b6ecUgS6UYc&t=286s"},{"@type":"Clip","name":"Headers with our name on them","startOffset":461,"endOffset":574,"url":"https://www.youtube.com/watch?v=b6ecUgS6UYc&t=461s"},{"@type":"Clip","name":"A query in one call","startOffset":574,"endOffset":686,"url":"https://www.youtube.com/watch?v=b6ecUgS6UYc&t=574s"},{"@type":"Clip","name":"In CI","startOffset":686,"endOffset":740,"url":"https://www.youtube.com/watch?v=b6ecUgS6UYc&t=686s"},{"@type":"Clip","name":"A version and a record","startOffset":740,"endOffset":838,"url":"https://www.youtube.com/watch?v=b6ecUgS6UYc&t=740s"},{"@type":"Clip","name":"What's missing","startOffset":838,"endOffset":876,"url":"https://www.youtube.com/watch?v=b6ecUgS6UYc&t=838s"},{"@type":"Clip","name":"Wrap-up","startOffset":876,"endOffset":917,"url":"https://www.youtube.com/watch?v=b6ecUgS6UYc&t=876s"}]}</script><meta property="video:release_date" content="2026-11-20"><meta property="video:duration" content="918"><meta property="video:tag" content="cmake"><meta property="video:tag" content="fetchcontent"><meta property="video:tag" content="c++ library"><meta property="video:tag" content="cmake library"><meta property="video:tag" content="project_is_top_level"><meta property="video:tag" content="alias target"><meta property="video:tag" content="target_compile_features"><meta property="video:tag" content="include directories"><meta property="video:tag" content="abseil"><meta property="video:tag" content="ci"><meta property="video:tag" content="docker"><meta property="video:tag" content="semantic versioning"><meta property="video:tag" content="graph database"><meta property="video:tag" content="smollergraph"><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.player[data-astro-cid-g2mknjow]{aspect-ratio:16/9;border:1px solid var(--line);box-shadow:8px 8px 0 var(--surface-2);background:#000;position:relative}.player[data-astro-cid-g2mknjow].away:after{content:"In the mini player";font:.85rem var(--font-mono);color:var(--faint);place-items:center;display:grid;position:absolute;inset:0}.screen[data-astro-cid-g2mknjow],.frame[data-astro-cid-g2mknjow]{width:100%;height:100%}.frame[data-astro-cid-g2mknjow]{overflow:hidden}.frame[data-astro-cid-g2mknjow] iframe,.start[data-astro-cid-g2mknjow],.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{border:0;width:100%;height:100%;display:block}.start[data-astro-cid-g2mknjow]{cursor:pointer;background:0 0;padding:0;position:relative}.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{object-fit:cover}.screen[data-astro-cid-g2mknjow].docked{z-index:9;position:fixed}.docked[data-astro-cid-g2mknjow] .frame[data-astro-cid-g2mknjow]{border:1px solid var(--line);box-shadow:6px 6px 0 var(--shadow);background:#000}.screen[data-astro-cid-g2mknjow].corner{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));aspect-ratio:16/9;width:min(58vw,340px);height:auto}.close[data-astro-cid-g2mknjow]{border:1px solid var(--line);background:var(--surface-2);width:26px;height:26px;color:var(--muted);cursor:pointer;padding:0;display:none;position:absolute;top:-12px;right:-12px}.close[data-astro-cid-g2mknjow]:hover{color:var(--ember-2);border-color:var(--ember)}.close[data-astro-cid-g2mknjow] svg{fill:currentColor;width:12px;height:12px;margin:auto;display:block}.docked[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{display:block}.corner[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{right:-6px}.docked[data-astro-cid-g2mknjow] .start[data-astro-cid-g2mknjow] .play{width:55px;height:40px}.start[data-astro-cid-g2mknjow] .play{width:88px;height:64px;color:var(--ember);filter:drop-shadow(6px 6px 0 var(--shadow));transition:color .12s;position:absolute;top:50%;left:50%;translate:-50% -50%}.start[data-astro-cid-g2mknjow]:hover .play,.start[data-astro-cid-g2mknjow]:focus-visible .play{color:var(--ember-2)}.draft[data-astro-cid-g2mknjow]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;padding:24px;display:grid}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]{background:rgb(var(--bg-rgb) / .8);gap:12px;margin:0;padding:20px 28px;display:grid}.draft[data-astro-cid-g2mknjow] .display[data-astro-cid-g2mknjow]{font-size:clamp(2rem,6vw,4rem)}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]>span[data-astro-cid-g2mknjow]:last-child{color:var(--muted);font-family:var(--font-mono);font-size:.85rem}}
+@layer aphrodite{.draft-banner[data-astro-cid-kpaidhwy]{z-index:3;padding:8px var(--gutter);background:var(--ember-2);color:var(--on-ember);font:600 .85rem var(--font-mono);text-align:center;margin:0;position:fixed;inset:auto 0 0}.muted[data-astro-cid-kpaidhwy]{color:var(--muted)}.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:48px;margin-top:40px;display:grid}main[data-astro-cid-kpaidhwy]{min-width:0}main[data-astro-cid-kpaidhwy]>section[data-astro-cid-kpaidhwy]{margin-top:56px}.description[data-astro-cid-kpaidhwy]{margin:32px 0 0;font-size:1.05rem}.topics[data-astro-cid-kpaidhwy]{margin:16px 0 0}aside[data-astro-cid-kpaidhwy]{--top:calc(var(--bar-h,0px) + 24px);top:var(--top);max-height:calc(100vh - var(--top) - 24px);flex-direction:column;transition:top .2s,max-height .2s;display:flex;position:sticky}html:has(.bar.away:not(:focus-within)) aside[data-astro-cid-kpaidhwy]{--top:24px}@media (prefers-reduced-motion:reduce){aside[data-astro-cid-kpaidhwy]{transition:none}}.mini-slot[data-astro-cid-kpaidhwy]{aspect-ratio:16/9;flex-shrink:0;margin-bottom:32px;display:none}@media (width>=901px){html.mini-docked .mini-slot[data-astro-cid-kpaidhwy]{display:block}}.time[data-astro-cid-kpaidhwy]{font-family:var(--font-mono);color:var(--ember-2);font-variant-numeric:tabular-nums;font-size:.85rem;text-decoration:none}a[data-astro-cid-kpaidhwy].time:hover{text-decoration:underline}.chapters[data-astro-cid-kpaidhwy]{overscroll-behavior:contain;scrollbar-width:thin;border-left:3px solid var(--line);min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{color:var(--text);grid-template-columns:4.5em 1fr;gap:8px;padding:7px 12px;line-height:1.4;text-decoration:none;display:grid}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{background:var(--surface);box-shadow:-3px 0 0 var(--ember)}.chapters[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{padding-top:1px}.steps[data-astro-cid-kpaidhwy]{border-top:1px solid var(--line);margin:20px 0 0;padding:0;list-style:none}.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{border-bottom:1px solid var(--line);grid-template-columns:4.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 16px;padding:12px 0;display:grid}.step[data-astro-cid-kpaidhwy]{flex-wrap:wrap;align-items:baseline;gap:4px 14px;display:flex}.step[data-astro-cid-kpaidhwy] code[data-astro-cid-kpaidhwy]{color:var(--code)}.links[data-astro-cid-kpaidhwy]{gap:14px;font-size:.95rem;display:flex}.transcript[data-astro-cid-kpaidhwy] h3[data-astro-cid-kpaidhwy]{margin:36px 0 12px;font-size:1.15rem}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy]{color:var(--prose);margin:0 0 16px}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{margin-right:6px}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr 1fr;gap:24px;margin-top:72px;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{background:var(--surface);border:1px solid var(--line);color:var(--text);gap:4px;padding:18px 20px;text-decoration:none;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{border-color:var(--ember)}.next[data-astro-cid-kpaidhwy]{text-align:right}@media (width<=900px){.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr);gap:40px}aside[data-astro-cid-kpaidhwy]{grid-row:2;max-height:none;position:static}main[data-astro-cid-kpaidhwy]{display:contents}main[data-astro-cid-kpaidhwy]>.player{grid-row:1}}@media (width<=600px){.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{grid-template-columns:4em minmax(0,1fr)}.links[data-astro-cid-kpaidhwy]{grid-column:2}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr}}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><p class="kicker"><a href="/episodes/">Episodes</a><span>Episode 20</span><span>15 min</span><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc">Watch on YouTube</a></p><h1>Packaging a C++ library for CMake FetchContent</h1><p class="about">smollerGraph as a library another CMake project fetches, with its tests, tools and docs kept to its own build, its headers in include/smollergraph, a query in one call, a consumer project built in CI, and a version to pin.</p></header><div class="wrap layout" data-astro-cid-kpaidhwy><main data-astro-cid-kpaidhwy><div class="player" data-player="b6ecUgS6UYc" data-title="Packaging a C++ library for CMake FetchContent | Building smollerGraph" data-astro-cid-g2mknjow><div class="screen" data-astro-cid-g2mknjow><div class="frame" data-astro-cid-g2mknjow><button type="button" class="start" aria-label="Play Packaging a C++ library for CMake FetchContent | Building smollerGraph" data-astro-cid-g2mknjow><img src="/thumbs/ep020-a-library.ebb32e3f74.webp" class="astro-g2mknjow" alt="" width="1280" height="720" data-astro-cid-g2mknjow><svg class="play" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="22" height="16" fill="currentColor"></rect><path d="M8 4h2v8h-2zM10 5h2v6h-2zM12 6h2v4h-2zM14 7h2v2h-2z" fill="var(--on-ember)"></path></svg></button></div><button type="button" class="close" aria-label="Close the mini player" data-astro-cid-g2mknjow><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></div></div><script type="module">var e=`https://www.youtube-nocookie.com`,t=document.querySelector(`[data-player]`),n=t?.querySelector(`.screen`),r=t?.querySelector(`.frame`);if(t&&n&&r){let i=document.querySelector(`[data-mini-slot]`),a=(t,n,r=[])=>t.contentWindow?.postMessage(JSON.stringify({event:`command`,func:n,args:r}),e),o=!0,s=!1,c=!1,l=``,u=()=>{if(!s)return;let e=i?.getClientRects().length?i.getBoundingClientRect():null,t=e?`${e.left},${e.top},${e.width},${e.height}`:`corner`;t!==l&&(l=t,n.classList.toggle(`corner`,!e),e?Object.assign(n.style,{left:`${e.left}px`,top:`${e.top}px`,width:`${e.width}px`,height:`${e.height}px`}):n.removeAttribute(`style`)),requestAnimationFrame(u)},d=e=>{s=e,l=``,document.documentElement.classList.toggle(`mini-docked`,e),t.classList.toggle(`away`,e),n.classList.toggle(`docked`,e),e?requestAnimationFrame(u):(n.classList.remove(`corner`),n.removeAttribute(`style`))},f=()=>{let e=!o&&!c;e!==s&&d(e)},p=n=>{let i=r.querySelector(`iframe`);if(i){a(i,`seekTo`,[n,!0]),a(i,`playVideo`);return}let o=document.createElement(`iframe`),s=new URLSearchParams({autoplay:`1`,enablejsapi:`1`,rel:`0`,start:String(Math.floor(n))});o.src=`${e}/embed/${t.dataset.player}?${s}`,o.title=t.dataset.title??``,o.allow=`autoplay; encrypted-media; picture-in-picture; fullscreen`,o.allowFullscreen=!0,r.replaceChildren(o)};t.dataset.follow!==`no`&&new IntersectionObserver(([e])=>{o=e.intersectionRatio>=.5||e.boundingClientRect.top>0,o&&(c=!1),f()},{threshold:[0,.5,1]}).observe(t),t.querySelector(`.start`)?.addEventListener(`click`,()=>p(0)),n.querySelector(`.close`)?.addEventListener(`click`,()=>{let e=r.querySelector(`iframe`);e&&a(e,`pauseVideo`),c=!0,f()}),document.addEventListener(`click`,e=>{let t=e.target.closest(`a[data-seek]`);!t||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),c=!1,p(Number(t.dataset.seek)),f())})}</script><p class="description" data-astro-cid-kpaidhwy>smollerGraph becomes a library that another CMake project can fetch with FetchContent, as it would fetch Abseil, and link. A small separate project shows what that was like at first, with our tests, sg and the docs&#39; theme coming along, 72 tests in its ctest, and a path that pointed into the other project. CMake&#39;s PROJECT_IS_TOP_LEVEL keeps the rest to smollerGraph&#39;s own build, an ALIAS target gives it a name to link, target_compile_features asks for C++20 at least, the headers move to include/smollergraph, and Execute runs a query in one call. CI builds the consumer on each change, a decision record says why, and the release gets a version tag to pin, v0.20.0. nanoMMO, the MMO from the other series, is going to use it at some point, to check its game content as a graph.</p><p class="topics muted" data-astro-cid-kpaidhwy>Topics: <a href="/episodes/?topic=tooling-and-deployment" data-astro-cid-kpaidhwy>Tooling and deployment</a></p><section aria-labelledby="code" data-astro-cid-kpaidhwy><h2 class="section-title" id="code" data-astro-cid-kpaidhwy>The code</h2><p class="muted" data-astro-cid-kpaidhwy>Each step on screen is a tag in <a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-kpaidhwy>the database&#39;s repository</a>. The code at the end of the episode is <a href="https://github.com/smollerGraph/smollerGraph/tree/ep020/end" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep020/end</code></a>.</p><ol class="steps" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=121s" data-seek="121" data-astro-cid-kpaidhwy>2:01</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep020/step-1</code><span class="muted" data-astro-cid-kpaidhwy>From the other side</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep020/step-1" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep019/end...ep020/step-1" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=287s" data-seek="287" data-astro-cid-kpaidhwy>4:47</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep020/step-2</code><span class="muted" data-astro-cid-kpaidhwy>The library and nothing else</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep020/step-2" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep020/step-1...ep020/step-2" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=517s" data-seek="517" data-astro-cid-kpaidhwy>8:37</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep020/step-3</code><span class="muted" data-astro-cid-kpaidhwy>Headers with our name on them</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep020/step-3" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep020/step-2...ep020/step-3" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=574s" data-seek="574" data-astro-cid-kpaidhwy>9:34</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep020/step-4</code><span class="muted" data-astro-cid-kpaidhwy>A query in one call</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep020/step-4" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep020/step-3...ep020/step-4" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=686s" data-seek="686" data-astro-cid-kpaidhwy>11:26</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep020/step-5</code><span class="muted" data-astro-cid-kpaidhwy>In CI</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep020/step-5" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep020/step-4...ep020/step-5" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=740s" data-seek="740" data-astro-cid-kpaidhwy>12:20</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep020/step-6</code><span class="muted" data-astro-cid-kpaidhwy>A version and a record</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep020/step-6" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep020/step-5...ep020/step-6" data-astro-cid-kpaidhwy>Changes</a></span></li></ol></section><section aria-labelledby="transcript" data-astro-cid-kpaidhwy><div class="transcript" data-astro-cid-kpaidhwy><h2 class="section-title" id="transcript" data-astro-cid-kpaidhwy>Transcript</h2><h3 data-astro-cid-kpaidhwy>Intro</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc" data-seek="0" data-astro-cid-kpaidhwy>0:00</a> Another project fetches smollerGraph here, the way it would fetch Abseil, and builds our library and nothing else of ours. Then it asks our graph a question, in a single call. By the end of today, a CMake project on C++20 or newer can do that, and the first one I have in mind is a game.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=20s" data-seek="20" data-astro-cid-kpaidhwy>0:20</a> Welcome to episode twenty, and today smollerGraph turns into a library other projects can fetch, starting with nanoMMO, the MMO from our other series.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=32s" data-seek="32" data-astro-cid-kpaidhwy>0:32</a> The series&#39; website tells the story of smollerGraph so far, and what it&#39;s for, if you&#39;ve just found us. It links the code on GitHub, where you can check out any step of any episode, and each episode&#39;s page has its chapters, with the code that changed in each.</p><h3 data-astro-cid-kpaidhwy>Last time</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=48s" data-seek="48" data-astro-cid-kpaidhwy>0:48</a> In episode nineteen, we went looking for attack paths through a company&#39;s Active Directory. The company came out of a Python script, as facts, and a pattern in our Cypher learnt to match any of several relationship types, like MemberOf bar AdminTo. Of the two fixes we tried, the obvious one changed nothing, and the second took the accounts with a path to Domain Admins from a hundred and five down to thirty-eight. So far, though, smollerGraph has been used through programs of its own, sg and the explorer page. Today, a program from another project links it, and calls it directly.</p><h3 data-astro-cid-kpaidhwy>Why a library</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=84s" data-seek="84" data-astro-cid-kpaidhwy>1:24</a> I think a database starts to be useful once other code can build on it, and nanoMMO is the first project that wants to. In the other series, nanoMMO&#39;s content is full of links, a quest given by an NPC, a monster that drops an item, the Ashlands behind their gate, and so on. I&#39;d like that content checked as a graph, with questions like whether a new player can get each item, in CI, on each change. nanoMMO fetches its libraries with CMake&#39;s FetchContent, as we fetch Abseil, so smollerGraph has to work that way too. Before changing anything, let&#39;s see what using it from another project is like today.</p><h3 data-astro-cid-kpaidhwy>From the other side</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=121s" data-seek="121" data-astro-cid-kpaidhwy>2:01</a> So we start with a small project of its own, in tests slash consumer, which uses smollerGraph the way nanoMMO would. Its CMake file starts by saying what it is, another project, which fetches smollerGraph and links it like any other library. CI is going to build it on this checkout, with a variable that points FetchContent at the code in hand, in place of the download. It needs CMake three point two eight, like us, it&#39;s called consumer, and it&#39;s written in C++23, a newer standard than ours, as nanoMMO is. FetchContent declare names smollerGraph, with the address GitHub serves a tag&#39;s code from, as a tarball. FetchContent make available downloads it, and adds its CMake file to the build as if it were a folder of this project. After that comes the executable, consumer, which links smollergraph, the library&#39;s target, and a test that runs it. Main builds a small graph, asks it a question in Cypher, and checks the answer, with nothing but our library. It includes our facts, graph, parser and plan headers, by their names alone, as the library&#39;s include folder is source. The graph is made in temporary files, and two facts go in from a string stream, the red fox eats the rabbit, and the rabbit lives in the meadow. Load facts returns a status, which the if declares and checks in one line, and an error is printed with its message, and main returns one. Then the query, where the fox eats something that lives somewhere, and three calls to answer it. Parse gives a query or an error, plan query takes the query when there&#39;s one, or passes the error on, and run takes the plan. We expect the meadow, and anything else is an error, with one as the exit code, so ctest sees it fail. And the git ignore file gets the consumer&#39;s build folder, next to ours.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=232s" data-seek="232" data-astro-cid-kpaidhwy>3:52</a> CMake configures the consumer, with dash D fetch content source dir smollergraph set to this checkout, so FetchContent takes our code from here. The folder FetchContent fills has four downloads, and the library needs one of them, Abseil. GoogleTest, cpp-httplib and the theme of the API docs came along too, for our tests, sg and our docs. The build runs a hundred and seventy-eight steps, and the last one links sg, our program, which the consumer didn&#39;t ask for. Ctest runs seventy-two tests, the consumer&#39;s one and our seventy-one. And grep finds where sg is built to look for its page files, which is in a folder of the consumer&#39;s, called UI, which isn&#39;t there. Our CMake file says CMAKE_SOURCE_DIR, and that&#39;s the top-level project&#39;s folder, the consumer&#39;s, when it fetches us.</p><h3 data-astro-cid-kpaidhwy>The library and nothing else</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=287s" data-seek="287" data-astro-cid-kpaidhwy>4:47</a> All of that gets fixed in our CMake file, and most of it with a single variable. CMake three point two one gave us a variable for it, PROJECT_IS_TOP_LEVEL, which is true when smollerGraph is the project being built, and false when another project has added it. So the build type and the standard move inside an if on it, as a project that fetches us picks its own. Our default of a release build stays, for our own builds, with the standard, twenty, and the compile commands file our editor reads. GoogleTest&#39;s declare leaves the top, to come back further down with the tests, and cpp-httplib&#39;s leaves too, as sg alone needs it. After the library comes an alias, smollergraph colon colon smollergraph, which is the name another project links. A name with two colons in it can&#39;t be anything but a target, so a typo in it stops CMake with an error. A plain name it can&#39;t find would be taken for a library file on disk, and fail at link time instead, with a less helpful message. Target compile features asks for C++20, publicly, so the library and anything that links it get C++20 at least. A project like the consumer, on twenty-three, keeps twenty-three, and picking the standard stays with the top-level project, as this line says the oldest one our code compiles with. Next comes sg, for any build but the browser one, as a browser runs no server, and what sg needs moves in here with it. Its options for cpp-httplib, a library in a single header, still turn off HTTPS and compression, one each for OpenSSL, zlib, Brotli and Zstandard. The download is the version we had, nought point sixty point one, so nothing about sg changes for us. Its page files&#39; folder comes from PROJECT_SOURCE_DIR, which is smollerGraph&#39;s own folder wherever the build starts, in place of CMAKE_SOURCE_DIR. And when we&#39;re not the top-level project, sg is excluded from all, so the other project&#39;s build leaves it out, and builds it when it asks for sg by name. For another project, the CMake file returns right after sg. In the browser build, each CMAKE_BINARY_DIR and CMAKE_SOURCE_DIR becomes PROJECT_BINARY_DIR and PROJECT_SOURCE_DIR. GoogleTest&#39;s declare comes back right before the tests, and the docs&#39; folder uses the project&#39;s binary dir too. In the consumer, the target it links is the alias now.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=431s" data-seek="431" data-astro-cid-kpaidhwy>7:11</a> Configured again from scratch, the consumer downloads two things now, Abseil and cpp-httplib, whose declare is with sg&#39;s. The build is a hundred and fifty-five steps, and most of those are Abseil, which a project like nanoMMO already builds for its own code. Ctest runs the consumer&#39;s own test, one, and it passes. And asking for sg by name builds it, in three steps, and grep finds the folder it&#39;s built to look in for its page files, which is smollerGraph&#39;s own folder now.</p><h3 data-astro-cid-kpaidhwy>Headers with our name on them</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=462s" data-seek="462" data-astro-cid-kpaidhwy>7:42</a> Our header files have plain names, like graph and plan, and the source folder is on the include path. So a project like the consumer, with a graph header of its own, could get ours, or the other way round. Most libraries, like Abseil and GoogleTest, keep their headers in a folder named after them, so a project includes them with that name in front. So git mv moves each header from source to include slash smollergraph, and git log can still follow each one&#39;s history, as it sees a rename. Sed rewrites each quoted include of one of them, with smollergraph slash in front, in the sources, the headers, the tests, the tools and the consumer. Includes with a slash in them already, like Abseil&#39;s, don&#39;t match its pattern. Clang format sorts the includes again, now they&#39;ve changed names. Git counts forty-five files changed, and in graph&#39;s source file, the first include has the folder in front now.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=518s" data-seek="518" data-astro-cid-kpaidhwy>8:38</a> In the CMake file, the library&#39;s public include folder is include, in place of source. So a project that links it includes smollergraph slash graph, and our header names can&#39;t clash with its own. The library&#39;s own sources include their headers that way too, and further down, Doxygen reads the include folder for the API docs. In cpplint&#39;s settings, the filter that turned off its check of include paths goes, as each include has a folder in front now, which the check asks for. Root is include, so it names a header guard from the header&#39;s path under it, and they stay smollergraph graph h. Clang tidy&#39;s header filter is the headers&#39; new folder. And in the Dockerfile, the lint stage copies the include folder, the sources and the rest as they are, and runs clang format and cpplint over them. It used to copy the sources into a folder named after the project, for the header guards.</p><h3 data-astro-cid-kpaidhwy>A query in one call</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=574s" data-seek="574" data-astro-cid-kpaidhwy>9:34</a> Three calls to answer a question is a lot to ask of someone who wants the rows, so the library gets one that does all three. In the plan&#39;s header file, string view joins the includes, for the query&#39;s text. Execute takes a graph and a query, and parses, plans and runs it, as Kùzu&#39;s connection does with its execute. It returns the parser&#39;s or the planner&#39;s error for a query it can&#39;t run, and an error for a query with EXPLAIN in front, as that asks for the plan, which plan query and explain give. In the plan source file, Execute parses the text with Parse, as sg query does, and returns the parser&#39;s status when that fails, with its message saying what it expected and where. EXPLAIN gets an error of its own, as running the query would be wrong, and returning a plan would need a different type. Then it plans the query, returns that error too, and runs the plan, whose result goes back in the status or. In the plan&#39;s tests, the helper that answers a query as strings goes through Execute. So all the run tests check it as they go, from the food chain to the cheapest path. And a new test, called says why it cannot execute a query, checks its three errors. The parser&#39;s comes on a missing bracket, whose message says it expected the bracket at nine and found RETURN there. The planner&#39;s comes next, on a variable the pattern doesn&#39;t have, and names it, b, and EXPLAIN&#39;s says what to call for a plan. Each check compares the whole message, so a change to one of them shows up here. The consumer is what this was for, and its parser&#39;s header goes, as the plan&#39;s header declares Execute. Its three calls become one, Execute, with the graph and the query&#39;s text. When it fails, its status goes to standard error, as before. The check reads the rows through the status or&#39;s arrow, as the result is a status or now, holding a result when the query ran.</p><h3 data-astro-cid-kpaidhwy>In CI</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=687s" data-seek="687" data-astro-cid-kpaidhwy>11:27</a> The consumer helps most when CI runs it on each change, so it gets a stage of its own in the Dockerfile, after the tests. It&#39;s built on the sources the stage is given, which FetchContent takes in place of the download, so a change that would break smollerGraph for other projects fails here. It starts from the toolchain stage, copies the sources in, and configures the consumer with FetchContent&#39;s variable pointing at them. Then it builds it, and runs its test, with the output shown when it fails. In the CI workflow, a new step after the tests builds that stage, called build a project that uses the library.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=724s" data-seek="724" data-astro-cid-kpaidhwy>12:04</a> Built the way CI builds it, in Docker, the consumer stage configures, compiles Abseil, our library and the consumer, and its test passes. A change that moves a header, or renames the target, would fail this stage, and with it the pull request that made it.</p><h3 data-astro-cid-kpaidhwy>A version and a record</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=741s" data-seek="741" data-astro-cid-kpaidhwy>12:21</a> A project that fetches us should pin a version, not a step of an episode. So the project&#39;s version goes from nought point one to nought point twenty, for episode twenty. This release gets a tag of its own, v nought point twenty point oh, which the consumer&#39;s download names now. Being fetched by other projects is the kind of choice the decision records are for, so it gets record twenty-four. The context is what the consumer showed, the hundred and seventy-eight steps, our seventy-one tests in its ctest, the downloads, and the path into another project, and that nanoMMO wants the library. The decision lists what we did, step by step, from the top-level check to the version tag. Copying our sources into each project was weighed, which saves a download, but leaves a copy to keep in step by hand. An installed package, for find package, is the usual way for a library that a machine installs once, and it wasn&#39;t weighed past that, as the projects in view fetch theirs at a version. A repository for the library alone would be more to keep in step, for a library this small. The costs are the headers&#39; new paths and a tag for each release, which follows the episode for now. And CI gets slower, as it builds Abseil a second time, for the consumer. The index of the records gets a row for it, from episode twenty. The README gets a section called in another project, with the CMake that fetches us at a version and links the library, and a few lines that load facts and execute a query. It also says that we declare Abseil under the name abseil, in lower case, so a project that declares that name first shares its copy.</p><h3 data-astro-cid-kpaidhwy>What&#39;s missing</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=839s" data-seek="839" data-astro-cid-kpaidhwy>13:59</a> I think our library is good enough for nanoMMO now, though a few things are still missing. A project that installs its libraries on the machine, for CMake&#39;s find package, would want an installed package, with the targets exported, and we haven&#39;t written one. Our versions follow the episodes for now, where semantic versioning would say, with its numbers, whether a release can break the code that uses it. A single header that includes the rest would make the first steps simpler. And all of our headers are on the include path, pager and buffer pool among them, where a library would keep the ones it doesn&#39;t want used out of sight, so it can change them freely.</p><h3 data-astro-cid-kpaidhwy>Wrap-up</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=876s" data-seek="876" data-astro-cid-kpaidhwy>14:36</a> smollerGraph is a library another project can fetch now, which builds the library and leaves the rest to us, with its headers under its own name and a query in one call. If you&#39;re making a library of your own, I&#39;d copy the consumer in CI before anything else. From now on, a change that would break a project using smollerGraph fails our own CI first.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=898s" data-seek="898" data-astro-cid-kpaidhwy>14:58</a> Have you packaged a C++ library for other people&#39;s builds, and which way did you go, FetchContent, an installed package or something else? Tell me in the comments, and subscribe if you&#39;d like to follow smollerGraph as it grows. I hope you find this useful, and thanks for watching.</p></div></section></main><aside aria-labelledby="chapters" data-astro-cid-kpaidhwy><div class="mini-slot" data-mini-slot data-astro-cid-kpaidhwy></div><h2 class="section-title" id="chapters" data-astro-cid-kpaidhwy>Chapters</h2><ol class="chapters" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc" data-seek="0" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:00</span><span data-astro-cid-kpaidhwy>Intro</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=47s" data-seek="47" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:47</span><span data-astro-cid-kpaidhwy>Last time</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=83s" data-seek="83" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:23</span><span data-astro-cid-kpaidhwy>Why a library</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=121s" data-seek="121" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>2:01</span><span data-astro-cid-kpaidhwy>From the other side</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=286s" data-seek="286" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>4:46</span><span data-astro-cid-kpaidhwy>The library and nothing else</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=461s" data-seek="461" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>7:41</span><span data-astro-cid-kpaidhwy>Headers with our name on them</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=574s" data-seek="574" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>9:34</span><span data-astro-cid-kpaidhwy>A query in one call</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=686s" data-seek="686" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>11:26</span><span data-astro-cid-kpaidhwy>In CI</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=740s" data-seek="740" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>12:20</span><span data-astro-cid-kpaidhwy>A version and a record</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=838s" data-seek="838" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>13:58</span><span data-astro-cid-kpaidhwy>What&#39;s missing</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=b6ecUgS6UYc&amp;t=876s" data-seek="876" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>14:36</span><span data-astro-cid-kpaidhwy>Wrap-up</span></a></li></ol></aside></div><nav class="wrap pager" aria-label="Episodes" data-astro-cid-kpaidhwy><a class="prev" href="/ep019-attack-paths/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>← Episode 19</span><span data-astro-cid-kpaidhwy>Active Directory attack paths in a graph database</span></a><a class="next" href="/ep021-downloads/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>Episode 21 →</span><span data-astro-cid-kpaidhwy>Cross-platform C++ releases with GitHub Actions</span></a></nav><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html>

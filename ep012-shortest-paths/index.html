@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shortest paths in a graph database | smollerGraph</title><meta name="description" content="Shortest paths in smollerGraph, with a breadth-first search that keeps each node's parent, then two of them that meet in the middle, shortestPath in Cypher as Neo4j writes it, and a path drawn on the page."><link rel="canonical" href="https://smollergraph.github.io/ep012-shortest-paths/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="video.episode"><meta property="og:title" content="Shortest paths in a graph database"><meta property="og:description" content="Shortest paths in smollerGraph, with a breadth-first search that keeps each node's parent, then two of them that meet in the middle, shortestPath in Cypher as Neo4j writes it, and a path drawn on the page."><meta property="og:url" content="https://smollergraph.github.io/ep012-shortest-paths/"><meta property="og:locale" content="en_GB"><meta property="og:image" content="https://smollergraph.github.io/thumbs/ep012-shortest-paths.24edf300de.jpg"><meta property="og:image:alt" content="Shortest paths in a graph database | Building smollerGraph"><meta name="twitter:card" content="summary_large_image"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"Shortest paths in a graph database | Building smollerGraph","description":"We teach smollerGraph to find the shortest path between two nodes. A breadth-first search keeps the relationship that first reached each node, so the path can be read back from the end, and sg path prints it, with what the search cost. On a social graph, a search from one end reaches nearly everyone, so we search from both ends, until the two meet in the middle. Cypher gets shortestPath, as Neo4j writes it, with relationships that go either way, a plan that finds both ends and then the path, and the page draws the path. It's a vanilla version of what Neo4j and Kùzu offer, written to see how it works.","thumbnailUrl":["https://smollergraph.github.io/thumbs/ep012-shortest-paths.24edf300de.jpg"],"uploadDate":"2026-11-01","duration":"PT0H34M10S","embedUrl":"https://www.youtube.com/embed/fMfMzG6ab0c","url":"https://www.youtube.com/watch?v=fMfMzG6ab0c","hasPart":[{"@type":"Clip","name":"Intro","startOffset":0,"endOffset":54,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c"},{"@type":"Clip","name":"Last time","startOffset":54,"endOffset":90,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=54s"},{"@type":"Clip","name":"Today","startOffset":90,"endOffset":122,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=90s"},{"@type":"Clip","name":"Why paths","startOffset":122,"endOffset":166,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=122s"},{"@type":"Clip","name":"Neo4j and Kùzu","startOffset":166,"endOffset":235,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=166s"},{"@type":"Clip","name":"Breadth-first","startOffset":235,"endOffset":283,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=235s"},{"@type":"Clip","name":"Hops","startOffset":283,"endOffset":403,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=283s"},{"@type":"Clip","name":"The search","startOffset":403,"endOffset":588,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=403s"},{"@type":"Clip","name":"sg path","startOffset":588,"endOffset":779,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=588s"},{"@type":"Clip","name":"One end","startOffset":779,"endOffset":848,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=779s"},{"@type":"Clip","name":"Both ends","startOffset":848,"endOffset":1113,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=848s"},{"@type":"Clip","name":"shortestPath in Cypher","startOffset":1113,"endOffset":1805,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=1113s"},{"@type":"Clip","name":"The path on the page","startOffset":1805,"endOffset":1943,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=1805s"},{"@type":"Clip","name":"What's missing","startOffset":1943,"endOffset":1991,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=1943s"},{"@type":"Clip","name":"Wrap-up","startOffset":1991,"endOffset":2050,"url":"https://www.youtube.com/watch?v=fMfMzG6ab0c&t=1991s"}]}</script><meta property="video:release_date" content="2026-11-01"><meta property="video:duration" content="2050"><meta property="video:tag" content="graph database"><meta property="video:tag" content="shortest path"><meta property="video:tag" content="breadth-first search"><meta property="video:tag" content="bidirectional search"><meta property="video:tag" content="bfs"><meta property="video:tag" content="graph algorithms"><meta property="video:tag" content="cypher"><meta property="video:tag" content="shortestPath"><meta property="video:tag" content="neo4j"><meta property="video:tag" content="kuzu"><meta property="video:tag" content="kùzu"><meta property="video:tag" content="database internals"><meta property="video:tag" content="c++"><meta property="video:tag" content="wikidata"><meta property="video:tag" content="smollergraph"><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.player[data-astro-cid-g2mknjow]{aspect-ratio:16/9;border:1px solid var(--line);box-shadow:8px 8px 0 var(--surface-2);background:#000;position:relative}.player[data-astro-cid-g2mknjow].away:after{content:"In the mini player";font:.85rem var(--font-mono);color:var(--faint);place-items:center;display:grid;position:absolute;inset:0}.screen[data-astro-cid-g2mknjow],.frame[data-astro-cid-g2mknjow]{width:100%;height:100%}.frame[data-astro-cid-g2mknjow]{overflow:hidden}.frame[data-astro-cid-g2mknjow] iframe,.start[data-astro-cid-g2mknjow],.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{border:0;width:100%;height:100%;display:block}.start[data-astro-cid-g2mknjow]{cursor:pointer;background:0 0;padding:0;position:relative}.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{object-fit:cover}.screen[data-astro-cid-g2mknjow].docked{z-index:9;position:fixed}.docked[data-astro-cid-g2mknjow] .frame[data-astro-cid-g2mknjow]{border:1px solid var(--line);box-shadow:6px 6px 0 var(--shadow);background:#000}.screen[data-astro-cid-g2mknjow].corner{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));aspect-ratio:16/9;width:min(58vw,340px);height:auto}.close[data-astro-cid-g2mknjow]{border:1px solid var(--line);background:var(--surface-2);width:26px;height:26px;color:var(--muted);cursor:pointer;padding:0;display:none;position:absolute;top:-12px;right:-12px}.close[data-astro-cid-g2mknjow]:hover{color:var(--ember-2);border-color:var(--ember)}.close[data-astro-cid-g2mknjow] svg{fill:currentColor;width:12px;height:12px;margin:auto;display:block}.docked[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{display:block}.corner[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{right:-6px}.docked[data-astro-cid-g2mknjow] .start[data-astro-cid-g2mknjow] .play{width:55px;height:40px}.start[data-astro-cid-g2mknjow] .play{width:88px;height:64px;color:var(--ember);filter:drop-shadow(6px 6px 0 var(--shadow));transition:color .12s;position:absolute;top:50%;left:50%;translate:-50% -50%}.start[data-astro-cid-g2mknjow]:hover .play,.start[data-astro-cid-g2mknjow]:focus-visible .play{color:var(--ember-2)}.draft[data-astro-cid-g2mknjow]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;padding:24px;display:grid}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]{background:rgb(var(--bg-rgb) / .8);gap:12px;margin:0;padding:20px 28px;display:grid}.draft[data-astro-cid-g2mknjow] .display[data-astro-cid-g2mknjow]{font-size:clamp(2rem,6vw,4rem)}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]>span[data-astro-cid-g2mknjow]:last-child{color:var(--muted);font-family:var(--font-mono);font-size:.85rem}}
+@layer aphrodite{.draft-banner[data-astro-cid-kpaidhwy]{z-index:3;padding:8px var(--gutter);background:var(--ember-2);color:var(--on-ember);font:600 .85rem var(--font-mono);text-align:center;margin:0;position:fixed;inset:auto 0 0}.muted[data-astro-cid-kpaidhwy]{color:var(--muted)}.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:48px;margin-top:40px;display:grid}main[data-astro-cid-kpaidhwy]{min-width:0}main[data-astro-cid-kpaidhwy]>section[data-astro-cid-kpaidhwy]{margin-top:56px}.description[data-astro-cid-kpaidhwy]{margin:32px 0 0;font-size:1.05rem}.topics[data-astro-cid-kpaidhwy]{margin:16px 0 0}aside[data-astro-cid-kpaidhwy]{--top:calc(var(--bar-h,0px) + 24px);top:var(--top);max-height:calc(100vh - var(--top) - 24px);flex-direction:column;transition:top .2s,max-height .2s;display:flex;position:sticky}html:has(.bar.away:not(:focus-within)) aside[data-astro-cid-kpaidhwy]{--top:24px}@media (prefers-reduced-motion:reduce){aside[data-astro-cid-kpaidhwy]{transition:none}}.mini-slot[data-astro-cid-kpaidhwy]{aspect-ratio:16/9;flex-shrink:0;margin-bottom:32px;display:none}@media (width>=901px){html.mini-docked .mini-slot[data-astro-cid-kpaidhwy]{display:block}}.time[data-astro-cid-kpaidhwy]{font-family:var(--font-mono);color:var(--ember-2);font-variant-numeric:tabular-nums;font-size:.85rem;text-decoration:none}a[data-astro-cid-kpaidhwy].time:hover{text-decoration:underline}.chapters[data-astro-cid-kpaidhwy]{overscroll-behavior:contain;scrollbar-width:thin;border-left:3px solid var(--line);min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{color:var(--text);grid-template-columns:4.5em 1fr;gap:8px;padding:7px 12px;line-height:1.4;text-decoration:none;display:grid}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{background:var(--surface);box-shadow:-3px 0 0 var(--ember)}.chapters[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{padding-top:1px}.steps[data-astro-cid-kpaidhwy]{border-top:1px solid var(--line);margin:20px 0 0;padding:0;list-style:none}.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{border-bottom:1px solid var(--line);grid-template-columns:4.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 16px;padding:12px 0;display:grid}.step[data-astro-cid-kpaidhwy]{flex-wrap:wrap;align-items:baseline;gap:4px 14px;display:flex}.step[data-astro-cid-kpaidhwy] code[data-astro-cid-kpaidhwy]{color:var(--code)}.links[data-astro-cid-kpaidhwy]{gap:14px;font-size:.95rem;display:flex}.transcript[data-astro-cid-kpaidhwy] h3[data-astro-cid-kpaidhwy]{margin:36px 0 12px;font-size:1.15rem}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy]{color:var(--prose);margin:0 0 16px}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{margin-right:6px}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr 1fr;gap:24px;margin-top:72px;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{background:var(--surface);border:1px solid var(--line);color:var(--text);gap:4px;padding:18px 20px;text-decoration:none;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{border-color:var(--ember)}.next[data-astro-cid-kpaidhwy]{text-align:right}@media (width<=900px){.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr);gap:40px}aside[data-astro-cid-kpaidhwy]{grid-row:2;max-height:none;position:static}main[data-astro-cid-kpaidhwy]{display:contents}main[data-astro-cid-kpaidhwy]>.player{grid-row:1}}@media (width<=600px){.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{grid-template-columns:4em minmax(0,1fr)}.links[data-astro-cid-kpaidhwy]{grid-column:2}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr}}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><p class="kicker"><a href="/episodes/">Episodes</a><span>Episode 12</span><span>34 min</span><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c">Watch on YouTube</a></p><h1>Shortest paths in a graph database</h1><p class="about">Shortest paths in smollerGraph, with a breadth-first search that keeps each node&#39;s parent, then two of them that meet in the middle, shortestPath in Cypher as Neo4j writes it, and a path drawn on the page.</p></header><div class="wrap layout" data-astro-cid-kpaidhwy><main data-astro-cid-kpaidhwy><div class="player" data-player="fMfMzG6ab0c" data-title="Shortest paths in a graph database | Building smollerGraph" data-astro-cid-g2mknjow><div class="screen" data-astro-cid-g2mknjow><div class="frame" data-astro-cid-g2mknjow><button type="button" class="start" aria-label="Play Shortest paths in a graph database | Building smollerGraph" data-astro-cid-g2mknjow><img src="/thumbs/ep012-shortest-paths.24edf300de.webp" class="astro-g2mknjow" alt="" width="1280" height="720" data-astro-cid-g2mknjow><svg class="play" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="22" height="16" fill="currentColor"></rect><path d="M8 4h2v8h-2zM10 5h2v6h-2zM12 6h2v4h-2zM14 7h2v2h-2z" fill="var(--on-ember)"></path></svg></button></div><button type="button" class="close" aria-label="Close the mini player" data-astro-cid-g2mknjow><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></div></div><script type="module">var e=`https://www.youtube-nocookie.com`,t=document.querySelector(`[data-player]`),n=t?.querySelector(`.screen`),r=t?.querySelector(`.frame`);if(t&&n&&r){let i=document.querySelector(`[data-mini-slot]`),a=(t,n,r=[])=>t.contentWindow?.postMessage(JSON.stringify({event:`command`,func:n,args:r}),e),o=!0,s=!1,c=!1,l=``,u=()=>{if(!s)return;let e=i?.getClientRects().length?i.getBoundingClientRect():null,t=e?`${e.left},${e.top},${e.width},${e.height}`:`corner`;t!==l&&(l=t,n.classList.toggle(`corner`,!e),e?Object.assign(n.style,{left:`${e.left}px`,top:`${e.top}px`,width:`${e.width}px`,height:`${e.height}px`}):n.removeAttribute(`style`)),requestAnimationFrame(u)},d=e=>{s=e,l=``,document.documentElement.classList.toggle(`mini-docked`,e),t.classList.toggle(`away`,e),n.classList.toggle(`docked`,e),e?requestAnimationFrame(u):(n.classList.remove(`corner`),n.removeAttribute(`style`))},f=()=>{let e=!o&&!c;e!==s&&d(e)},p=n=>{let i=r.querySelector(`iframe`);if(i){a(i,`seekTo`,[n,!0]),a(i,`playVideo`);return}let o=document.createElement(`iframe`),s=new URLSearchParams({autoplay:`1`,enablejsapi:`1`,rel:`0`,start:String(Math.floor(n))});o.src=`${e}/embed/${t.dataset.player}?${s}`,o.title=t.dataset.title??``,o.allow=`autoplay; encrypted-media; picture-in-picture; fullscreen`,o.allowFullscreen=!0,r.replaceChildren(o)};t.dataset.follow!==`no`&&new IntersectionObserver(([e])=>{o=e.intersectionRatio>=.5||e.boundingClientRect.top>0,o&&(c=!1),f()},{threshold:[0,.5,1]}).observe(t),t.querySelector(`.start`)?.addEventListener(`click`,()=>p(0)),n.querySelector(`.close`)?.addEventListener(`click`,()=>{let e=r.querySelector(`iframe`);e&&a(e,`pauseVideo`),c=!0,f()}),document.addEventListener(`click`,e=>{let t=e.target.closest(`a[data-seek]`);!t||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),c=!1,p(Number(t.dataset.seek)),f())})}</script><p class="description" data-astro-cid-kpaidhwy>We teach smollerGraph to find the shortest path between two nodes. A breadth-first search keeps the relationship that first reached each node, so the path can be read back from the end, and sg path prints it, with what the search cost. On a social graph, a search from one end reaches nearly everyone, so we search from both ends, until the two meet in the middle. Cypher gets shortestPath, as Neo4j writes it, with relationships that go either way, a plan that finds both ends and then the path, and the page draws the path. It&#39;s a vanilla version of what Neo4j and Kùzu offer, written to see how it works.</p><p class="topics muted" data-astro-cid-kpaidhwy>Topics: <a href="/episodes/?topic=cypher" data-astro-cid-kpaidhwy>Cypher</a>, <a href="/episodes/?topic=graph-algorithms" data-astro-cid-kpaidhwy>Graph algorithms</a>, <a href="/episodes/?topic=visualization" data-astro-cid-kpaidhwy>Visualization</a></p><section aria-labelledby="code" data-astro-cid-kpaidhwy><h2 class="section-title" id="code" data-astro-cid-kpaidhwy>The code</h2><p class="muted" data-astro-cid-kpaidhwy>Each step on screen is a tag in <a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-kpaidhwy>the database&#39;s repository</a>. The code at the end of the episode is <a href="https://github.com/smollerGraph/smollerGraph/tree/ep012/end" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep012/end</code></a>.</p><ol class="steps" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=283s" data-seek="283" data-astro-cid-kpaidhwy>4:43</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep012/step-1</code><span class="muted" data-astro-cid-kpaidhwy>Hops</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep012/step-1" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep011/end...ep012/step-1" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=898s" data-seek="898" data-astro-cid-kpaidhwy>14:58</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep012/step-2</code><span class="muted" data-astro-cid-kpaidhwy>Both ends</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep012/step-2" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep012/step-1...ep012/step-2" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1150s" data-seek="1150" data-astro-cid-kpaidhwy>19:10</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep012/step-3</code><span class="muted" data-astro-cid-kpaidhwy>shortestPath in Cypher</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep012/step-3" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep012/step-2...ep012/step-3" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1805s" data-seek="1805" data-astro-cid-kpaidhwy>30:05</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep012/step-4</code><span class="muted" data-astro-cid-kpaidhwy>The path on the page</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep012/step-4" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep012/step-3...ep012/step-4" data-astro-cid-kpaidhwy>Changes</a></span></li></ol></section><section aria-labelledby="transcript" data-astro-cid-kpaidhwy><div class="transcript" data-astro-cid-kpaidhwy><h2 class="section-title" id="transcript" data-astro-cid-kpaidhwy>Transcript</h2><h3 data-astro-cid-kpaidhwy>Intro</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c" data-seek="0" data-astro-cid-kpaidhwy>0:00</a> Hi, and welcome to episode twelve, where we&#39;re going to teach smollerGraph to find the shortest path between two nodes, the way Neo4j&#39;s shortest path does it, with a search from both ends. First, a quick look at what we&#39;ll have by the end.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=17s" data-seek="17" data-astro-cid-kpaidhwy>0:17</a> By the end, smollerGraph is going to answer this question, how the red fox is related to the lion, with the shortest path between them. We run it, and the page draws the path, from the fox up to the order of carnivores, and down to the lion. And the table has the path as Cypher writes it, six hops long.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=38s" data-seek="38" data-astro-cid-kpaidhwy>0:38</a> The series has a website, where you can find more about the project. The code is on GitHub, open source, with a tag for each step of each episode, so you can check it out at any point. And each episode gets a page of its own, with its chapters and the code it shows.</p><h3 data-astro-cid-kpaidhwy>Last time</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=55s" data-seek="55" data-astro-cid-kpaidhwy>0:55</a> Last time, we taught smollerGraph to follow a relationship backwards. Labels and relationship types became tokens, kept once each in a store of their own, which made room in the records. So each relationship went into a second chain, of the relationships that end at a node, as well as the chain of those that start at it. The planner learned to start from the node it can find most quickly, and to expand both ways from it. And we measured all three databases in Cypher, from either end of a pattern. Today, those two chains are what lets us walk a path in either direction.</p><h3 data-astro-cid-kpaidhwy>Today</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=91s" data-seek="91" data-astro-cid-kpaidhwy>1:31</a> Here&#39;s how today is going to go, from the search up to the page. We&#39;re going to write a breadth-first search, which keeps track of how it reached each node, so it can read the path back once it gets to the end. Then we make it search from both ends at once, and you&#39;re going to see why that matters so much on a social graph. Cypher gets shortest path, written the way Neo4j writes it, and the page draws the path it returns, as Neo4j Browser does. So, let&#39;s get going, with why we&#39;d want a shortest path at all.</p><h3 data-astro-cid-kpaidhwy>Why paths</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=122s" data-seek="122" data-astro-cid-kpaidhwy>2:02</a> A shortest path answers a question many graphs get asked: how do I get from here to there, in as few steps as possible? On a metro map, it&#39;s the route with the fewest stops between two stations. On a social network, it&#39;s how many people stand between you and someone else, the degrees of separation a professional network shows next to a name. In security, BloodHound draws a company&#39;s users, machines and permissions as a graph, and the shortest path from a user to an administrator is a way an attacker could go. And in a knowledge graph, a path is how two things are related. For our animals, it&#39;s how closely two species are related, through the genera and families they share, which mvGPT could ask about at some point.</p><h3 data-astro-cid-kpaidhwy>Neo4j and Kùzu</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=167s" data-seek="167" data-astro-cid-kpaidhwy>2:47</a> Neo4j and Kùzu both answer this question, and they write it in two different ways. In Neo4j, you wrap a pattern in shortest path, and name the path with a variable, as in p equals shortest path. Recent versions of Neo4j have SHORTEST too, from GQL, the ISO standard for graph queries, which Cypher follows more and more closely. Behind the scenes, Neo4j&#39;s manual says it runs a fast bidirectional breadth-first search, a search from both ends at once. And Neo4j Browser draws a path that a query returns as its nodes and the relationships between them, which is what our page is going to do. Kùzu writes it inside the relationship, as a star, then SHORTEST, and the range of hops to try. Keep in mind that both of these count hops. A path whose relationships have a cost, such as a distance, is a different question, which Neo4j leaves to its libraries, the Graph Data Science library and APOC, and which we&#39;ll leave for later. What we&#39;re going to write is a vanilla version of Neo4j&#39;s shortest path, to see how it works, and it isn&#39;t going to scale the way theirs does.</p><h3 data-astro-cid-kpaidhwy>Breadth-first</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=235s" data-seek="235" data-astro-cid-kpaidhwy>3:55</a> The search we&#39;re going to write is a breadth-first search, which goes out from the start a hop at a time. From the red fox, following PARENT_TAXON either way, the first hop reaches its genus, Vulpes. The second reaches the other foxes in Vulpes, and the dog family, Canidae. The third reaches the dog family&#39;s other genera, and the order of carnivores, and the fourth, more of their species, the other families of carnivores, and the mammals. Each hop goes on from the nodes the last one reached, and no further, so when the search reaches the lion, at six hops, there&#39;s no shorter path. The search keeps, for each node, the relationship that first reached it, and the node it came from, its parent. So the path is read back from the lion, parent by parent, to the fox.</p><h3 data-astro-cid-kpaidhwy>Hops</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=284s" data-seek="284" data-astro-cid-kpaidhwy>4:44</a> A path is a list of nodes and the relationships between them, and Neighbours gives us the nodes alone. So in the graph&#39;s header file, we start with the direction, which gets a third value, k both, as the comment says, to follow those that start at a node, those that end at it, or both. A path between two species goes up from one and down to the other, so it has to follow PARENT_TAXON either way. Then Hop, a struct with two fields, the relationship&#39;s id, and the node at its other end, which its comment calls a step from a node along one of its relationships. In the class, Hops returns the hops from a node along relationships of one type. Its comment says which: those that start at it, those that end at it with k in, or with k both, the ones out and then the ones in. Neighbours stays, for the walks and the planner, and its comment says it returns the nodes those hops lead to. In the private part, Follow is going to walk one chain, out or in, and add its hops, in the order they were added, so both directions share it. In graph, the function that was Neighbours becomes Hops, with the signature from the header, and in place of a vector of node ids, it fills a vector of hops. The type&#39;s token is looked up first, as before, and without one, there are no hops. Then it reads the node&#39;s record once, and follows its chain out unless the direction is in, and its chain in unless it&#39;s out. So with k both, it follows both, one after the other. Follow walks a chain from its first id, reading each relationship, and keeps a hop for each one of the type, with its id and the node at its other end. Going out, that&#39;s the node it goes to, and going in, the node it comes from. Then the next id is the next out, or the next in. The chain is newest first, so its hops go on the end of the list backwards, with reverse iterators, from the last to the first. Neighbours is a loop over Hops now, taking the node from each hop, so the walks from earlier episodes give the answers they gave.</p><h3 data-astro-cid-kpaidhwy>The search</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=404s" data-seek="404" data-astro-cid-kpaidhwy>6:44</a> The search goes next to the walk from episode one, in query&#39;s header file. We include cstddef, for size t, optional, for a path that may not be there, and string, for a path written out as text. Path is a struct that holds a path&#39;s nodes, from its start to its end, and the relationships between them, one fewer, as its comment says. That&#39;s what a path is in Neo4j too, nodes and relationships, one after the other. Path search is what a search found: the path, as an optional, as there may be none, and how many nodes the search reached, which is most of what it cost. That number is how we&#39;re going to compare one search with another. Shortest path takes the graph, the two nodes, the relationship type and the direction to follow it in, and its comment says it returns a path with as few hops as any other. There can be several of those, and it returns the first one the search finds. Path text writes a path as Cypher does, with the nodes&#39; names, and each relationship&#39;s arrow pointing the way it goes. In query, we include optional and string, and unordered map, the standard library&#39;s hash table, as the search keeps a parent for each node it reaches, and looks them up by the node&#39;s id. Then Abseil&#39;s str cat, for the path&#39;s text. In an unnamed namespace, Parents is a using alias, a short name for an unordered map from a node to a hop. Its comment says what that hop holds: the relationship that reached the node, and the node the search came from, so it points back. Path to builds the path from the search&#39;s start to a node, out of the parents. It starts with the node, and goes from parent to parent, adding each relationship and the node before it, until it gets to a parent with no relationship, which is the start. It&#39;s built from the end, so the nodes and the relationships are reversed once it&#39;s done, and its comment says so. Then comes the search, in Shortest path, where a path from a node to that node is the node on its own, with no hops. Otherwise, the start goes into the parents, with no relationship as its parent. The frontier is the nodes the search reached last, which is the start to begin with, and the comment over it says why the search works. It&#39;s a breadth-first search, the nodes one hop away, then one hop further, and so on, so the first time it reaches the end, it&#39;s by a path with as few hops as any. While there&#39;s a frontier, it expands each of its nodes along each of its hops. Try emplace adds the node with its parent, and its second value is false when the node was in the map already. That node was reached by a path as short as this one, or shorter, as the comment says, so the hop is skipped. When the hop reaches the end, the path is read back from it, and returned with how many nodes were reached. Otherwise, the node goes on the next frontier, which takes over once the hop is done. When the frontier runs out, there&#39;s no path, and it returns how far the search got. Path text starts with the first node&#39;s name, in brackets. For each relationship, it reads the record, and when the relationship starts at the node before it, it gets its arrow on the right, and otherwise on the left, then its type, and the next node.</p><h3 data-astro-cid-kpaidhwy>sg path</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=589s" data-seek="589" data-astro-cid-kpaidhwy>9:49</a> In main, the usage gets a line for sg path, which takes a graph&#39;s folder, the two nodes&#39; names, and the relationship type. Find path is the function that runs it. It finds both nodes by their names in the index, and when either isn&#39;t there, it says which one, and returns one. Then it reads the clock and the count of pages read, runs the search, following the type either way, and reads the clock again. When there&#39;s a path, it prints it, then how many hops it has, which is its number of relationships. Otherwise, it prints no path, and either way, it prints how many nodes the search reached, the time it took, and how many pages it read. Its comment says what it prints: a shortest path along relationships of a type followed either way, and what finding it cost. In main, path is a command when it comes with the folder, the two names and the type, and it calls Find path with the three after the folder. The CMake file gets a new test file, path test, in the list of the test program&#39;s sources. The tests go in that file of their own, as the search is a part of the database with its own job. It includes sstream, for facts written in a string, then Abseil&#39;s status, facts, the graph&#39;s header, GoogleTest, and query&#39;s header, as the test is about the search. The path test fixture loads part of our food chain: the fox eats the rabbit and the field mouse, the owl eats the field mouse too, the rabbit eats clover, and the mouse eats wheat. The rabbit lives in the meadow, with LIVES IN, which is a type the searches don&#39;t follow. Shortest is a helper that runs a search along EATS, between two names, and returns the path as text, or none, and its comment says so, the path as Cypher writes it. Finds a shortest path either way is the test that matters most, as it&#39;s the reason we wrote Hops with both directions. From the owl to the rabbit, there&#39;s a path through the field mouse and the fox, and the relationship in the middle, from the fox to the mouse, is followed against its arrow, as its comment says. Following the arrows alone, there&#39;s no path from the owl to the rabbit, and from the fox to the clover, there&#39;s one through the rabbit. Says how far it searched starts with the simplest case, a search from a node to that node. From the fox to the fox, the path is the fox on its own, with no hops. Then from the fox to the meadow, which no EATS reaches, so the search goes through the six animals and plants that EATS joins to the fox before it gives up, as the comment says.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=734s" data-seek="734" data-astro-cid-kpaidhwy>12:14</a> Let&#39;s build it, with the search and sg path, and run the tests. All fifty-three of them pass, the old ones and the two new ones, so the walks still find what they found, through Hops. With the Wikidata graph loaded, let&#39;s ask for the path from the red fox to the lion. It goes up from the fox to its genus and the dog family, to the order of carnivores, and down through the cat family and Panthera, to the lion. Six hops, and the search reached four hundred and twenty-three nodes on the way, with a hundred and thirty-four pages read. From the fox to the grey wolf, the path goes up to the dog family, and down through Canis, the genus of wolves. That&#39;s four hops, and the search reached fifty-six nodes.</p><h3 data-astro-cid-kpaidhwy>One end</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=779s" data-seek="779" data-astro-cid-kpaidhwy>12:59</a> The Wikidata graph is a tree, and a search in a tree doesn&#39;t have far to go, while a social graph is a different story. With the friends graph from episode three loaded, a hundred thousand people who each know ten others, let&#39;s ask for the path between the first two of our thousand people. There&#39;s a path of five hops, through four other people. But the search reached about ninety-eight thousand of the hundred thousand people to find it. It read all seven thousand, four hundred and forty-six pages of nodes and relationships, which took about forty milliseconds.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=811s" data-seek="811" data-astro-cid-kpaidhwy>13:31</a> Here&#39;s why it reaches so many: each person knows ten others, and about ten others know them, so following KNOWS either way, a person has about twenty neighbours. The first hop reaches nineteen people, the second three hundred and forty-eight, and the third six and a half thousand, about twenty times more at each hop. The fourth hop reaches about sixty-eight thousand, and the fifth the rest of them. The path is five hops long, so the search has to finish the fourth hop, about seventy-five thousand people, before it can reach the end. In a social graph, most people are a few hops away from anyone, so a search from one end meets most of them before it gets there.</p><h3 data-astro-cid-kpaidhwy>Both ends</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=849s" data-seek="849" data-astro-cid-kpaidhwy>14:09</a> So we&#39;re going to do what Neo4j does, and search from both ends at once. One search starts from the first person, and the other from the second. Each round, one of them takes a hop, the one with fewer nodes to go on from, so the two grow at about the pace of each other. After two hops or so each, each side has reached a few hundred people, and as soon as one of them reaches a node the other has reached, they meet. The path is the first search&#39;s half, up to that node, then the second&#39;s half, backwards. Two searches of half the length reach far fewer people than one search of the whole length, as each hop multiplies what a side reaches by about twenty. The first meeting gives a shortest path, as each side takes a whole hop at a time. A shorter path would have to pass through a node that both sides had already reached.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=898s" data-seek="898" data-astro-cid-kpaidhwy>14:58</a> The search from the end walks the path backwards, so it follows each relationship the other way. In the graph&#39;s header file, Reversed moves in from the planner, as the search needs it too. Its comment says what it gives: the direction to follow a relationship in from its other end, where out becomes in, and in becomes out. It&#39;s inline, as each file that includes the header gets a copy of it, and inline lets the linker keep one. The first two ifs swap out and in, and anything else is both. In plan, the planner&#39;s copy of Reversed goes, as it uses the header&#39;s now. In query, Side is a struct for one end of a search from both ends. It holds the direction it follows relationships in, each node it has reached, with the hop it came by, and the nodes it reached last, which it goes on from. Those are its direction, its parents, and its frontier. Expand takes a side one step further, and its loop is the one from our first search, with a single change. When a hop reaches a node for the first time, it checks whether the other side has reached that node, and if it has, it returns the node, which is where the two searches meet. Otherwise, the node goes on the next frontier, and once the hop is done, the side&#39;s frontier is the next one, and there&#39;s no meeting. Its comment says that: it takes the side a hop further, and returns the first node it reaches that the other side has reached too, if there&#39;s one. In Shortest path, the old loop goes, and two sides take its place, each with its own parents and its own frontier, so the two searches don&#39;t share a map. The start&#39;s side follows the relationships in the direction we were given, from the start, and the end&#39;s side follows them reversed, from the end, and the comment says why. The loop goes on while both sides have a frontier, as a side with none has run out of nodes to reach. Each time round, the side with fewer nodes to go on from takes the next hop. That&#39;s likely to read fewer relationships, as its comment says, and it keeps the two sides about as big as each other. When they don&#39;t meet, the loop goes round again. When they meet, Path to reads the start&#39;s half back from the meeting node, through the start&#39;s parents. The comment over it says what comes next: the start&#39;s half of the path runs to where they met, and the end&#39;s half runs from the end to there, so it&#39;s added backwards. Path to reads that half from the end&#39;s parents, and it&#39;s added backwards, its nodes from the one after the meeting node, and its relationships, all of them, with reverse iterators. The nodes reached are both sides&#39; parents, less one, as the meeting node is in both. When either side runs out of nodes, there&#39;s no path, as everything it can reach has been reached. In the path tests, the search from the fox to the meadow reaches fewer nodes now. The comment says why: the side that starts from the meadow runs out after a hop, with the fox&#39;s side at its two meals, four nodes in all.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1067s" data-seek="1067" data-astro-cid-kpaidhwy>17:47</a> With the friends and the Wikidata graph loaded, let&#39;s run the tests. All fifty-three of them pass, the paths from before among them. Then the path between our two people again. It&#39;s five hops, and it&#39;s the path we found before, but the search reached about fifteen hundred people, not ninety-eight thousand, and read about eight hundred pages, in about a millisecond, which is about forty times less time. A disclaimer, though: from both ends, a search for a path that isn&#39;t there costs more. The red fox and the tawny owl have no path, as our graph stops at the classes, mammals and birds. So the two sides go through all of the mammals and all of the birds, about twenty-two thousand taxa, before one of them runs out. From one end, it would have stopped at the mammals.</p><h3 data-astro-cid-kpaidhwy>shortestPath in Cypher</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1113s" data-seek="1113" data-astro-cid-kpaidhwy>18:33</a> Now for Cypher, where our subset is going to take Neo4j&#39;s way of writing it. The pattern goes inside shortest path, with the path&#39;s variable before it, as in p equals. The relationship has a star with no number after it, which means any number of hops, and no arrow at either end, which means it can be followed either way. RETURN can return the path, as p, and its length, with length of p, the number of relationships it has. The plan finds both ends of the path, each in the way that&#39;s cheapest for it, and then runs the search between them, which is what Neo4j&#39;s plan does too.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1151s" data-seek="1151" data-astro-cid-kpaidhwy>19:11</a> In the parser&#39;s header file, k any hops is the number of hops for a star with no number after it, zero, which no relationship of a fixed length can have. It&#39;s inline constexpr, like the token store&#39;s k no token. The relationship pattern&#39;s comment adds one written with no arrow, which goes either way, and its direction&#39;s comment adds both, for a relationship with no arrow. Then Return item, for what a query returns in a column, which was a property lookup until now. It has a variable, and a key for a property, such as b dot name. With no key, it&#39;s a path&#39;s variable, which returns the path, and length is true for length of p, as the comment says. The query gets path, the path&#39;s variable, for a pattern written as p equals shortest path, which asks for a shortest path between its two nodes, and its returns become return items. In the parser, the grammar&#39;s comment says that MATCH takes a pattern on its own, or a variable, an equals sign, and shortest path around the pattern. A pattern is a node, then a relationship and a node, as often as you like. Parse query looks ahead: a word followed by an equals sign is a path&#39;s variable, and the comment says they name the path that follows. So it reads the variable, the equals sign, the keyword shortest path and an opening bracket, and reads the pattern as before. After the pattern, a shortest path reads its closing bracket. Further down, in the returns, in place of lookups, RETURN reads return items now. In parse relationship, the grammar&#39;s comment changes, with square brackets around the parts that can be left out. After the star, it reads a number with from chars, as before, which fails when there&#39;s no number. The comment over the next line says that a star with no number after it stands for any number of hops, so when what follows isn&#39;t a number, the hops are k any hops. Otherwise, the number has to be from one to ten, as before. Then, after the closing bracket and the minus, a relationship that has no arrow on the left, and none on the right, goes either way, so its direction becomes both, as the comment over it says. Parse return item reads a return item, the new part of RETURN. When a word is followed by an opening bracket, it&#39;s a function, which has to be length, then the variable, and a closing bracket. Otherwise, it reads the variable, and a dot and a key, when there&#39;s a dot. The comment says a variable on its own returns all of it, which our subset allows for a path, as a path has no properties. After the dot, it reads the key, and returns true. Is symbol calls a new helper now, is symbol at, with zero, for the next token. Its comment says it&#39;s whether the token that many ahead of the next one is this symbol. The last token is the end, so with min, a look past it finds the end, and doesn&#39;t read past the tokens. In the parser&#39;s tests, Reads a shortest path parses the query that the plan&#39;s tests are going to run too, written as Neo4j would write it, from the owl to the rabbit, returning the path and its length. It checks that it parses, then the path&#39;s variable, the relationship&#39;s hops, which are any, its direction, which is both, and the two return items, the path, with no key, and its length. In Says what it expected, a relationship with no arrow used to be an error, and it isn&#39;t any more. So that line becomes a path&#39;s variable without shortest path, which fails where the keyword should be.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1354s" data-seek="1354" data-astro-cid-kpaidhwy>22:34</a> In the plan&#39;s header file, we include query&#39;s header, for the path. A step gets a new kind, shortest path, which for each row finds a shortest path from the node in one slot to the node in another, along a relationship type, and drops the row when there&#39;s no path. The comment on a step&#39;s direction adds that a path follows it too. Then Column, a struct for a column of what a plan returns. Its comment says it has a heading, such as b dot name, p or length of p, and the property of the node in a slot that it returns, or with no slot, the row&#39;s path, or its length. So it holds the heading, the slot, which is minus one when there&#39;s none, the key, and whether it&#39;s the length. The plan&#39;s three lists, of slots, keys and headings, become a single list of columns. Plan query&#39;s comment adds that for a shortest path, it finds both of its nodes, and then the path, and that it refuses a pattern it can&#39;t plan. The comment over the cell adds that a path, or its length, comes with the path, and its first node, so the cell gets a path. In plan, Add find is a new function. Its comment says it adds a step that finds a node of the pattern, in a slot of its own. That&#39;s a seek in the index for a node with a name, a scan of a label for a node with a label, and otherwise a scan of all the nodes. Then come the filters on it, and it returns its slot. That&#39;s the code that found the start until now, moved into a function, as a plan with a path finds two nodes. The node&#39;s variable goes on the list of slots, and its slot is the last one, the size of the list less one. With a name, it pushes a node index seek into that slot, with a label, a node by label scan into it, and otherwise a scan of all the nodes. Add filters adds the filters on the node, after whichever step found it, and it returns the slot. Arrow is for EXPLAIN, and its comment says it writes a relationship as Cypher does, with its arrow pointing the way it&#39;s followed, or with no arrow when it&#39;s followed both ways. It returns a left arrow and a bracket when the direction is in, and a minus and a bracket otherwise, then the type. Then a bracket and a right arrow going out, or a bracket and a minus otherwise. Row is a struct, and its comment says a row is a node in each of the plan&#39;s slots, and the path the plan found, for a plan that finds one. So it holds a vector of nodes, which was the whole row until now, and a path. Add returns takes the returns out of plan query, as both kinds of plan are going to need them. Its comment says it adds a column to the plan for each item the query returns, and returns the plan, or an error for an item it can&#39;t return. It takes the plan by value, and the callers move theirs in, so nothing is copied. It sets distinct, and goes through the items. The path&#39;s variable gets a column with no slot. When it has a key, the comment over that check says why it can&#39;t: a path has no properties, so it&#39;s returned whole, or as its length. So a key is an error, whose message says the path has no properties. The column&#39;s heading is length of p, or p, and the column says whether it&#39;s the length. Then it goes on to the next item. Any other variable is looked for among the slots, and when it isn&#39;t there, that&#39;s an error, as before. A node&#39;s variable needs a key, as a node is returned by its properties, such as its name. Then its column gets a heading, the variable, a dot and the key, then the slot, the variable&#39;s place in the list of slots, and last, the key. Once each item has its column, it returns the plan. In plan query, a relationship with any number of hops is an error, unless the pattern is a path, as we&#39;ve not written a search for each path of any length. For a path, the planner checks the pattern first, as there&#39;s a single shape it can plan. The pattern has to be two nodes, with a relationship of any number of hops between them, or it&#39;s an error that says so, with an example of the pattern. Then Add find finds the first node, and the comment over it says both ends are found, each in the way that&#39;s cheapest for it, and then the path between them. Add find finds the second node, and a shortest path step goes after them, from the first one&#39;s slot to the second&#39;s, with the relationship&#39;s type and direction. Then it returns the plan through Add returns, so the code that comes next is for a pattern with no path. There, Add find takes the place of the code that found the start, and the plan goes through Add returns at the end too. In Run, the rows become rows of the struct, so each slot is in the row&#39;s nodes. The first row is made with its nodes and an empty path, and each pass builds a vector of rows. That&#39;s a small edit in each case of the switch, the seek, the two scans, the expand, the filter and the label, which each write a node into a slot, or read one from it. The expand&#39;s loop is laid out again by clang format, as its line got longer, and the label&#39;s check gets braces, as it no longer fits on a single line. The shortest path step runs the search for each row, between the nodes in its two slots, with the step&#39;s type and direction. When there&#39;s a path, the row is kept, with the path moved into it, and otherwise it&#39;s dropped. When the steps are done, the result gets the headings, and then, for each row, each column gives a cell. A column with a slot gives the node&#39;s property, as before. A column for the length gives the number of the path&#39;s relationships, and a column for the path gives its text, each with the path, and its first node as the cell&#39;s node. In Explain, an expand writes its relationship with Arrow, so one that goes either way has no arrow. The shortest path step is written with Arrow too, and the comment over it says why its type gets a star after it: the path has any number of hops. For the return line, the headings go into a vector, with a reserve first, which clang tidy asks for in CI, and they&#39;re joined with commas. In the plan&#39;s tests, Finds both ends of a shortest path checks the plan from the owl to any animal: a seek for the owl, a label scan for the animals, and then the shortest path. And a relationship with a star and no number, outside shortest path, is an error. Follows a relationship either way asks for what the field mouse eats, and what eats it, with no arrow. The answer is the wheat, then the fox and the owl, and the comment gives the order: what the field mouse eats, then what eats it. Finds a shortest path is the test of the whole chain, from the parser, through the plan, to the search and the rows it returns, which is why it&#39;s a run test and not a plan test. It runs our shortest path from the owl to the rabbit in Cypher, on the fixture&#39;s animals, which returns the path, as Cypher writes it, and its length, three, in a single row. And following the arrows, there&#39;s no path from the owl to the rabbit, so there&#39;s no row, as the comment says.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1765s" data-seek="1765" data-astro-cid-kpaidhwy>29:25</a> Let&#39;s build it, with the parser and the planner, and run the tests. All fifty-seven of them pass, with the four new ones. On the Wikidata graph, let&#39;s ask for the plan of a path between the giant panda and the polar bear, with EXPLAIN. It finds the panda in the index, then the polar bear, and then runs the shortest path step between them, with no arrow, as it follows PARENT_TAXON either way. Then we run it, without EXPLAIN, and it returns the path and its length, in a single row. The path goes up from the panda to its genus and the bear family, and down through Ursus, the genus of the brown and the polar bear, four hops in all.</p><h3 data-astro-cid-kpaidhwy>The path on the page</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1805s" data-seek="1805" data-astro-cid-kpaidhwy>30:05</a> The page draws the node of each cell a query returns, and the relationships between the nodes it draws. A path is a single cell, with a single node, so it would draw the path&#39;s first node and nothing else. In the API&#39;s header file, the comment on query JSON says that the nodes it returns have a path&#39;s nodes among them, up to the most it can, with the relationships between them, for the page to draw, as before. In the API, the comment adds that a path draws each of its nodes, so the relationships between them draw the path. The loop over the rows takes each cell&#39;s path&#39;s nodes, and the cell&#39;s node when there&#39;s no path. Each of them is drawn once, up to the most the page draws, as before. The relationships come from the code that was there, as it draws the relationships from one drawn node to another. In the API&#39;s tests, Draws each node of a path builds the food chain in a graph, with Add node and Add relationship, the fox eating the rabbit and the field mouse, and the owl eating the field mouse. That way, the ids are known: the fox is zero, the field mouse one, the rabbit two and the owl three. Then it asks query JSON, as the page would, for the length of the shortest path from the owl to the rabbit, in Cypher. The row has the length, three, with the owl as its node. Then come all four nodes, in the path&#39;s order: the owl, the field mouse, the fox and the rabbit. And it gets the three relationships between them, from the owl&#39;s chain and the fox&#39;s, which draws the path. Each one names the two nodes it joins, by number, so the page can draw it between them.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1902s" data-seek="1902" data-astro-cid-kpaidhwy>31:42</a> Back in the browser, the page at the end of this step opens on the dog family, as it did. Let&#39;s ask for a path between two mammals that are about as far apart as mammals get, the platypus and the blue whale. The query takes a few seconds to type, and its text is our Cypher, with no change on the page. We run it, and the page draws the path, from the platypus up through the monotremes, the mammals that lay eggs, to the mammals. Then it goes down through the even-toed hoofed animals, Artiodactyla, where Wikidata puts the whales, to the blue whale, eight hops in all. And the plan tab shows the two seeks, and the shortest path step between them.</p><h3 data-astro-cid-kpaidhwy>What&#39;s missing</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1944s" data-seek="1944" data-astro-cid-kpaidhwy>32:24</a> Our shortest path leaves a few things out. It counts hops, while on a map or a network, each relationship has a cost, such as a distance or a time, and the path that costs least can have more hops. Neo4j has all shortest paths, which returns each path of the shortest length, not just the first one found. A pattern can give the most hops to try, with a star, two dots and a number, which keeps a search from running through the whole graph. And outside shortest path, a star with no number would match each path of any length, which our planner refuses for now. And this is a vanilla version of what Neo4j and Kùzu offer. Their searches are built for graphs far bigger than ours, with years of engineering behind them, while ours is there to show how a shortest path works.</p><h3 data-astro-cid-kpaidhwy>Wrap-up</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1991s" data-seek="1991" data-astro-cid-kpaidhwy>33:11</a> So, today smollerGraph learned to find a shortest path. A breadth-first search keeps the relationship that first reached each node, so the path can be read back from the end, and sg path prints it with what it cost. On a social graph, a search from one end reaches nearly everyone, so the search goes from both ends, and the two meet in the middle, having reached about fifteen hundred people. Cypher has shortest path, with relationships that go either way, and a plan that finds both ends and then the path, which the page draws. It&#39;s a vanilla version of what Neo4j offers, small enough to read from one end to the other.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=2030s" data-seek="2030" data-astro-cid-kpaidhwy>33:50</a> This is going to be an evolving project, so I&#39;d love to hear from you. Let me know in the comments which two animals you&#39;d like to see the path between, and if you&#39;d like to follow along, subscribe to the channel. I hope you find this useful, and thanks for watching.</p></div></section></main><aside aria-labelledby="chapters" data-astro-cid-kpaidhwy><div class="mini-slot" data-mini-slot data-astro-cid-kpaidhwy></div><h2 class="section-title" id="chapters" data-astro-cid-kpaidhwy>Chapters</h2><ol class="chapters" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c" data-seek="0" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:00</span><span data-astro-cid-kpaidhwy>Intro</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=54s" data-seek="54" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:54</span><span data-astro-cid-kpaidhwy>Last time</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=90s" data-seek="90" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:30</span><span data-astro-cid-kpaidhwy>Today</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=122s" data-seek="122" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>2:02</span><span data-astro-cid-kpaidhwy>Why paths</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=166s" data-seek="166" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>2:46</span><span data-astro-cid-kpaidhwy>Neo4j and Kùzu</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=235s" data-seek="235" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>3:55</span><span data-astro-cid-kpaidhwy>Breadth-first</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=283s" data-seek="283" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>4:43</span><span data-astro-cid-kpaidhwy>Hops</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=403s" data-seek="403" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>6:43</span><span data-astro-cid-kpaidhwy>The search</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=588s" data-seek="588" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>9:48</span><span data-astro-cid-kpaidhwy>sg path</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=779s" data-seek="779" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>12:59</span><span data-astro-cid-kpaidhwy>One end</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=848s" data-seek="848" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>14:08</span><span data-astro-cid-kpaidhwy>Both ends</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1113s" data-seek="1113" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>18:33</span><span data-astro-cid-kpaidhwy>shortestPath in Cypher</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1805s" data-seek="1805" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>30:05</span><span data-astro-cid-kpaidhwy>The path on the page</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1943s" data-seek="1943" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>32:23</span><span data-astro-cid-kpaidhwy>What&#39;s missing</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=fMfMzG6ab0c&amp;t=1991s" data-seek="1991" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>33:11</span><span data-astro-cid-kpaidhwy>Wrap-up</span></a></li></ol></aside></div><nav class="wrap pager" aria-label="Episodes" data-astro-cid-kpaidhwy><a class="prev" href="/ep011-both-ways/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>← Episode 11</span><span data-astro-cid-kpaidhwy>Reverse traversal and query planning</span></a><a class="next" href="/ep013-cheapest-paths/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>Episode 13 →</span><span data-astro-cid-kpaidhwy>Dijkstra&#39;s algorithm in a graph database</span></a></nav><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html>

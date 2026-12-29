@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cross-platform C++ releases with GitHub Actions | smollerGraph</title><meta name="description" content="sg built and tested for Linux, macOS and Windows, and the explorer for any web server, each packed by CPack and released by GitHub Actions from a version's tag, with checksums and attestations."><link rel="canonical" href="https://smollergraph.github.io/ep021-downloads/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="video.episode"><meta property="og:title" content="Cross-platform C++ releases with GitHub Actions"><meta property="og:description" content="sg built and tested for Linux, macOS and Windows, and the explorer for any web server, each packed by CPack and released by GitHub Actions from a version's tag, with checksums and attestations."><meta property="og:url" content="https://smollergraph.github.io/ep021-downloads/"><meta property="og:locale" content="en_GB"><meta property="og:image" content="https://smollergraph.github.io/thumbs/ep021-downloads.a20823fa22.jpg"><meta property="og:image:alt" content="Cross-platform C++ releases with GitHub Actions | Building smollerGraph"><meta name="twitter:card" content="summary_large_image"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"Cross-platform C++ releases with GitHub Actions | Building smollerGraph","description":"smollerGraph gets downloads. sg, its program, compiled only on Linux and macOS, and a build copied to another computer looked for its page in the source tree it came from. The pager learns Windows' calls for reading and writing at an offset, sg asks Windows for UTF-8 with a manifest and finds its page in a folder beside itself, CMake's install rules and CPack pack each download, and the Linux one is built on Ubuntu 22.04, as a build on 24.04 needs a newer glibc than 22.04 and Debian 12 have. A release workflow in GitHub Actions builds and tests sg on Linux, macOS and Windows runners from a version's tag, makes a universal binary for Macs, runs its Intel half on an Intel Mac, and publishes the archives with their SHA-256 checksums and build attestations.","thumbnailUrl":["https://smollergraph.github.io/thumbs/ep021-downloads.a20823fa22.jpg"],"uploadDate":"2026-11-25","duration":"PT0H25M47S","embedUrl":"https://www.youtube.com/embed/4KeV9agC7Bg","url":"https://www.youtube.com/watch?v=4KeV9agC7Bg","hasPart":[{"@type":"Clip","name":"Intro","startOffset":0,"endOffset":35,"url":"https://www.youtube.com/watch?v=4KeV9agC7Bg"},{"@type":"Clip","name":"Last time","startOffset":35,"endOffset":63,"url":"https://www.youtube.com/watch?v=4KeV9agC7Bg&t=35s"},{"@type":"Clip","name":"Why downloads","startOffset":63,"endOffset":162,"url":"https://www.youtube.com/watch?v=4KeV9agC7Bg&t=63s"},{"@type":"Clip","name":"Files on Windows","startOffset":162,"endOffset":557,"url":"https://www.youtube.com/watch?v=4KeV9agC7Bg&t=162s"},{"@type":"Clip","name":"The page beside sg","startOffset":557,"endOffset":688,"url":"https://www.youtube.com/watch?v=4KeV9agC7Bg&t=557s"},{"@type":"Clip","name":"An archive for each system","startOffset":688,"endOffset":927,"url":"https://www.youtube.com/watch?v=4KeV9agC7Bg&t=688s"},{"@type":"Clip","name":"The oldest Linux","startOffset":927,"endOffset":1008,"url":"https://www.youtube.com/watch?v=4KeV9agC7Bg&t=927s"},{"@type":"Clip","name":"A release from a tag","startOffset":1008,"endOffset":1378,"url":"https://www.youtube.com/watch?v=4KeV9agC7Bg&t=1008s"},{"@type":"Clip","name":"A record and a README","startOffset":1378,"endOffset":1453,"url":"https://www.youtube.com/watch?v=4KeV9agC7Bg&t=1378s"},{"@type":"Clip","name":"What's missing","startOffset":1453,"endOffset":1495,"url":"https://www.youtube.com/watch?v=4KeV9agC7Bg&t=1453s"},{"@type":"Clip","name":"Wrap-up","startOffset":1495,"endOffset":1547,"url":"https://www.youtube.com/watch?v=4KeV9agC7Bg&t=1495s"}]}</script><meta property="video:release_date" content="2026-11-25"><meta property="video:duration" content="1547"><meta property="video:tag" content="github actions"><meta property="video:tag" content="github releases"><meta property="video:tag" content="cpack"><meta property="video:tag" content="cmake install"><meta property="video:tag" content="cross-platform c++"><meta property="video:tag" content="windows"><meta property="video:tag" content="msvc"><meta property="video:tag" content="macos universal binary"><meta property="video:tag" content="glibc"><meta property="video:tag" content="ubuntu"><meta property="video:tag" content="mingw"><meta property="video:tag" content="release workflow"><meta property="video:tag" content="sha256"><meta property="video:tag" content="build provenance"><meta property="video:tag" content="graph database"><meta property="video:tag" content="smollergraph"><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.player[data-astro-cid-g2mknjow]{aspect-ratio:16/9;border:1px solid var(--line);box-shadow:8px 8px 0 var(--surface-2);background:#000;position:relative}.player[data-astro-cid-g2mknjow].away:after{content:"In the mini player";font:.85rem var(--font-mono);color:var(--faint);place-items:center;display:grid;position:absolute;inset:0}.screen[data-astro-cid-g2mknjow],.frame[data-astro-cid-g2mknjow]{width:100%;height:100%}.frame[data-astro-cid-g2mknjow]{overflow:hidden}.frame[data-astro-cid-g2mknjow] iframe,.start[data-astro-cid-g2mknjow],.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{border:0;width:100%;height:100%;display:block}.start[data-astro-cid-g2mknjow]{cursor:pointer;background:0 0;padding:0;position:relative}.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{object-fit:cover}.screen[data-astro-cid-g2mknjow].docked{z-index:9;position:fixed}.docked[data-astro-cid-g2mknjow] .frame[data-astro-cid-g2mknjow]{border:1px solid var(--line);box-shadow:6px 6px 0 var(--shadow);background:#000}.screen[data-astro-cid-g2mknjow].corner{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));aspect-ratio:16/9;width:min(58vw,340px);height:auto}.close[data-astro-cid-g2mknjow]{border:1px solid var(--line);background:var(--surface-2);width:26px;height:26px;color:var(--muted);cursor:pointer;padding:0;display:none;position:absolute;top:-12px;right:-12px}.close[data-astro-cid-g2mknjow]:hover{color:var(--ember-2);border-color:var(--ember)}.close[data-astro-cid-g2mknjow] svg{fill:currentColor;width:12px;height:12px;margin:auto;display:block}.docked[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{display:block}.corner[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{right:-6px}.docked[data-astro-cid-g2mknjow] .start[data-astro-cid-g2mknjow] .play{width:55px;height:40px}.start[data-astro-cid-g2mknjow] .play{width:88px;height:64px;color:var(--ember);filter:drop-shadow(6px 6px 0 var(--shadow));transition:color .12s;position:absolute;top:50%;left:50%;translate:-50% -50%}.start[data-astro-cid-g2mknjow]:hover .play,.start[data-astro-cid-g2mknjow]:focus-visible .play{color:var(--ember-2)}.draft[data-astro-cid-g2mknjow]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;padding:24px;display:grid}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]{background:rgb(var(--bg-rgb) / .8);gap:12px;margin:0;padding:20px 28px;display:grid}.draft[data-astro-cid-g2mknjow] .display[data-astro-cid-g2mknjow]{font-size:clamp(2rem,6vw,4rem)}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]>span[data-astro-cid-g2mknjow]:last-child{color:var(--muted);font-family:var(--font-mono);font-size:.85rem}}
+@layer aphrodite{.draft-banner[data-astro-cid-kpaidhwy]{z-index:3;padding:8px var(--gutter);background:var(--ember-2);color:var(--on-ember);font:600 .85rem var(--font-mono);text-align:center;margin:0;position:fixed;inset:auto 0 0}.muted[data-astro-cid-kpaidhwy]{color:var(--muted)}.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:48px;margin-top:40px;display:grid}main[data-astro-cid-kpaidhwy]{min-width:0}main[data-astro-cid-kpaidhwy]>section[data-astro-cid-kpaidhwy]{margin-top:56px}.description[data-astro-cid-kpaidhwy]{margin:32px 0 0;font-size:1.05rem}.topics[data-astro-cid-kpaidhwy]{margin:16px 0 0}aside[data-astro-cid-kpaidhwy]{--top:calc(var(--bar-h,0px) + 24px);top:var(--top);max-height:calc(100vh - var(--top) - 24px);flex-direction:column;transition:top .2s,max-height .2s;display:flex;position:sticky}html:has(.bar.away:not(:focus-within)) aside[data-astro-cid-kpaidhwy]{--top:24px}@media (prefers-reduced-motion:reduce){aside[data-astro-cid-kpaidhwy]{transition:none}}.mini-slot[data-astro-cid-kpaidhwy]{aspect-ratio:16/9;flex-shrink:0;margin-bottom:32px;display:none}@media (width>=901px){html.mini-docked .mini-slot[data-astro-cid-kpaidhwy]{display:block}}.time[data-astro-cid-kpaidhwy]{font-family:var(--font-mono);color:var(--ember-2);font-variant-numeric:tabular-nums;font-size:.85rem;text-decoration:none}a[data-astro-cid-kpaidhwy].time:hover{text-decoration:underline}.chapters[data-astro-cid-kpaidhwy]{overscroll-behavior:contain;scrollbar-width:thin;border-left:3px solid var(--line);min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{color:var(--text);grid-template-columns:4.5em 1fr;gap:8px;padding:7px 12px;line-height:1.4;text-decoration:none;display:grid}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{background:var(--surface);box-shadow:-3px 0 0 var(--ember)}.chapters[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{padding-top:1px}.steps[data-astro-cid-kpaidhwy]{border-top:1px solid var(--line);margin:20px 0 0;padding:0;list-style:none}.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{border-bottom:1px solid var(--line);grid-template-columns:4.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 16px;padding:12px 0;display:grid}.step[data-astro-cid-kpaidhwy]{flex-wrap:wrap;align-items:baseline;gap:4px 14px;display:flex}.step[data-astro-cid-kpaidhwy] code[data-astro-cid-kpaidhwy]{color:var(--code)}.links[data-astro-cid-kpaidhwy]{gap:14px;font-size:.95rem;display:flex}.transcript[data-astro-cid-kpaidhwy] h3[data-astro-cid-kpaidhwy]{margin:36px 0 12px;font-size:1.15rem}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy]{color:var(--prose);margin:0 0 16px}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{margin-right:6px}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr 1fr;gap:24px;margin-top:72px;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{background:var(--surface);border:1px solid var(--line);color:var(--text);gap:4px;padding:18px 20px;text-decoration:none;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{border-color:var(--ember)}.next[data-astro-cid-kpaidhwy]{text-align:right}@media (width<=900px){.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr);gap:40px}aside[data-astro-cid-kpaidhwy]{grid-row:2;max-height:none;position:static}main[data-astro-cid-kpaidhwy]{display:contents}main[data-astro-cid-kpaidhwy]>.player{grid-row:1}}@media (width<=600px){.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{grid-template-columns:4em minmax(0,1fr)}.links[data-astro-cid-kpaidhwy]{grid-column:2}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr}}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><p class="kicker"><a href="/episodes/">Episodes</a><span>Episode 21</span><span>26 min</span><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg">Watch on YouTube</a></p><h1>Cross-platform C++ releases with GitHub Actions</h1><p class="about">sg built and tested for Linux, macOS and Windows, and the explorer for any web server, each packed by CPack and released by GitHub Actions from a version&#39;s tag, with checksums and attestations.</p></header><div class="wrap layout" data-astro-cid-kpaidhwy><main data-astro-cid-kpaidhwy><div class="player" data-player="4KeV9agC7Bg" data-title="Cross-platform C++ releases with GitHub Actions | Building smollerGraph" data-astro-cid-g2mknjow><div class="screen" data-astro-cid-g2mknjow><div class="frame" data-astro-cid-g2mknjow><button type="button" class="start" aria-label="Play Cross-platform C++ releases with GitHub Actions | Building smollerGraph" data-astro-cid-g2mknjow><img src="/thumbs/ep021-downloads.a20823fa22.webp" class="astro-g2mknjow" alt="" width="1280" height="720" data-astro-cid-g2mknjow><svg class="play" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="22" height="16" fill="currentColor"></rect><path d="M8 4h2v8h-2zM10 5h2v6h-2zM12 6h2v4h-2zM14 7h2v2h-2z" fill="var(--on-ember)"></path></svg></button></div><button type="button" class="close" aria-label="Close the mini player" data-astro-cid-g2mknjow><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></div></div><script type="module">var e=`https://www.youtube-nocookie.com`,t=document.querySelector(`[data-player]`),n=t?.querySelector(`.screen`),r=t?.querySelector(`.frame`);if(t&&n&&r){let i=document.querySelector(`[data-mini-slot]`),a=(t,n,r=[])=>t.contentWindow?.postMessage(JSON.stringify({event:`command`,func:n,args:r}),e),o=!0,s=!1,c=!1,l=``,u=()=>{if(!s)return;let e=i?.getClientRects().length?i.getBoundingClientRect():null,t=e?`${e.left},${e.top},${e.width},${e.height}`:`corner`;t!==l&&(l=t,n.classList.toggle(`corner`,!e),e?Object.assign(n.style,{left:`${e.left}px`,top:`${e.top}px`,width:`${e.width}px`,height:`${e.height}px`}):n.removeAttribute(`style`)),requestAnimationFrame(u)},d=e=>{s=e,l=``,document.documentElement.classList.toggle(`mini-docked`,e),t.classList.toggle(`away`,e),n.classList.toggle(`docked`,e),e?requestAnimationFrame(u):(n.classList.remove(`corner`),n.removeAttribute(`style`))},f=()=>{let e=!o&&!c;e!==s&&d(e)},p=n=>{let i=r.querySelector(`iframe`);if(i){a(i,`seekTo`,[n,!0]),a(i,`playVideo`);return}let o=document.createElement(`iframe`),s=new URLSearchParams({autoplay:`1`,enablejsapi:`1`,rel:`0`,start:String(Math.floor(n))});o.src=`${e}/embed/${t.dataset.player}?${s}`,o.title=t.dataset.title??``,o.allow=`autoplay; encrypted-media; picture-in-picture; fullscreen`,o.allowFullscreen=!0,r.replaceChildren(o)};t.dataset.follow!==`no`&&new IntersectionObserver(([e])=>{o=e.intersectionRatio>=.5||e.boundingClientRect.top>0,o&&(c=!1),f()},{threshold:[0,.5,1]}).observe(t),t.querySelector(`.start`)?.addEventListener(`click`,()=>p(0)),n.querySelector(`.close`)?.addEventListener(`click`,()=>{let e=r.querySelector(`iframe`);e&&a(e,`pauseVideo`),c=!0,f()}),document.addEventListener(`click`,e=>{let t=e.target.closest(`a[data-seek]`);!t||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),c=!1,p(Number(t.dataset.seek)),f())})}</script><p class="description" data-astro-cid-kpaidhwy>smollerGraph gets downloads. sg, its program, compiled only on Linux and macOS, and a build copied to another computer looked for its page in the source tree it came from. The pager learns Windows&#39; calls for reading and writing at an offset, sg asks Windows for UTF-8 with a manifest and finds its page in a folder beside itself, CMake&#39;s install rules and CPack pack each download, and the Linux one is built on Ubuntu 22.04, as a build on 24.04 needs a newer glibc than 22.04 and Debian 12 have. A release workflow in GitHub Actions builds and tests sg on Linux, macOS and Windows runners from a version&#39;s tag, makes a universal binary for Macs, runs its Intel half on an Intel Mac, and publishes the archives with their SHA-256 checksums and build attestations.</p><p class="topics muted" data-astro-cid-kpaidhwy>Topics: <a href="/episodes/?topic=tooling-and-deployment" data-astro-cid-kpaidhwy>Tooling and deployment</a></p><section aria-labelledby="code" data-astro-cid-kpaidhwy><h2 class="section-title" id="code" data-astro-cid-kpaidhwy>The code</h2><p class="muted" data-astro-cid-kpaidhwy>Each step on screen is a tag in <a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-kpaidhwy>the database&#39;s repository</a>. The code at the end of the episode is <a href="https://github.com/smollerGraph/smollerGraph/tree/ep021/end" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep021/end</code></a>.</p><ol class="steps" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=162s" data-seek="162" data-astro-cid-kpaidhwy>2:42</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep021/step-1</code><span class="muted" data-astro-cid-kpaidhwy>Files on Windows</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep021/step-1" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/v0.20.2...ep021/step-1" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=464s" data-seek="464" data-astro-cid-kpaidhwy>7:44</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep021/step-2</code><span class="muted" data-astro-cid-kpaidhwy>Files on Windows</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep021/step-2" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep021/step-1...ep021/step-2" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=558s" data-seek="558" data-astro-cid-kpaidhwy>9:18</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep021/step-3</code><span class="muted" data-astro-cid-kpaidhwy>The page beside sg</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep021/step-3" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep021/step-2...ep021/step-3" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=688s" data-seek="688" data-astro-cid-kpaidhwy>11:28</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep021/step-4</code><span class="muted" data-astro-cid-kpaidhwy>An archive for each system</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep021/step-4" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep021/step-3...ep021/step-4" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1008s" data-seek="1008" data-astro-cid-kpaidhwy>16:48</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep021/step-5</code><span class="muted" data-astro-cid-kpaidhwy>A release from a tag</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep021/step-5" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep021/step-4...ep021/step-5" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1378s" data-seek="1378" data-astro-cid-kpaidhwy>22:58</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep021/step-6</code><span class="muted" data-astro-cid-kpaidhwy>A record and a README</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep021/step-6" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep021/step-5...ep021/step-6" data-astro-cid-kpaidhwy>Changes</a></span></li></ol></section><section aria-labelledby="transcript" data-astro-cid-kpaidhwy><div class="transcript" data-astro-cid-kpaidhwy><h2 class="section-title" id="transcript" data-astro-cid-kpaidhwy>Transcript</h2><h3 data-astro-cid-kpaidhwy>Intro</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg" data-seek="0" data-astro-cid-kpaidhwy>0:00</a> smollerGraph has downloads now, made by GitHub from a version&#39;s tag. There&#39;s sg for Linux and Windows, a single program for both kinds of Mac, and the explorer in a zip for a web server of your own, each built and tested on its own system.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=15s" data-seek="15" data-astro-cid-kpaidhwy>0:15</a> Welcome to episode twenty-one, where smollerGraph gets a release you can download and run, without building it first.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=22s" data-seek="22" data-astro-cid-kpaidhwy>0:22</a> The series&#39; website has the story of smollerGraph up to now, if you&#39;ve just found us. It links the code on GitHub, where each step of each episode has a tag, and each episode&#39;s page has its chapters, with the code that changed in each.</p><h3 data-astro-cid-kpaidhwy>Last time</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=36s" data-seek="36" data-astro-cid-kpaidhwy>0:36</a> In episode twenty, smollerGraph turned into a library. Another CMake project can fetch it with FetchContent and link it, while our tests, tools and docs stay in our own build. A small consumer project is built in CI on each change, and the release got a version tag to pin, v0.20.0. All of that is for people who build from source, with a compiler and CMake. Today, sg gets downloads, for people who&#39;d like to run it without building it.</p><h3 data-astro-cid-kpaidhwy>Why downloads</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=64s" data-seek="64" data-astro-cid-kpaidhwy>1:04</a> I think there&#39;s a big gap between a program you can build and a program you can download, and a lot of people who&#39;d try a small database give up when step one is a build. To run sg today, you need CMake, Ninja and a C++20 compiler. You need Linux or macOS, as the code doesn&#39;t compile on Windows. And as we&#39;re about to see, a build works on the computer that made it, and not much further. By the end of this episode, a version&#39;s tag on GitHub builds sg for Linux, macOS and Windows on GitHub&#39;s own machines, tests it on each one, and puts the archives on a release page, with the explorer beside them.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=101s" data-seek="101" data-astro-cid-kpaidhwy>1:41</a> Let&#39;s start with Windows. This Dockerfile, which I wrote for today and isn&#39;t in the repository, cross-compiles smollerGraph for Windows with MinGW, a port of GCC that builds Windows programs on Linux. It stops at pread and pwrite, which read and write a page at an offset, and Windows doesn&#39;t have them. And mkdir, which makes a folder, takes one argument on Windows, the path. Linux and macOS also take the folder&#39;s permissions. MinGW fills in a few POSIX calls, which gets it this far, and Microsoft&#39;s compiler, MSVC, would stop sooner, at the missing unistd header. Then a build on another computer. This container has v0.20.2 built inside it, and it copies sg into the system&#39;s programs, deletes the source tree, and starts the server. sg looks for its page in slash source slash UI, the folder it was built from, which was compiled into the program. On a computer that downloaded sg, that folder doesn&#39;t exist.</p><h3 data-astro-cid-kpaidhwy>Files on Windows</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=162s" data-seek="162" data-astro-cid-kpaidhwy>2:42</a> Most of smollerGraph doesn&#39;t care which system it runs on. The pager is where it talks to the system about files, and it&#39;s the one place that changes much. On Windows it includes io, share and the Windows header, with lean and mean, to leave out the parts we don&#39;t use. Six things a pager asks of the system come next, each written twice, under an if def, once for Windows and once for Linux and macOS. They&#39;re opening a file, making a temporary one, closing it, finding its size, and reading and writing a page at an offset. Open, on Windows, is the C runtime&#39;s own, with binary in its flags. Deny none lets other programs open the file too. Windows doesn&#39;t have mkstemp, and it has a call of its own that does more than name a file. It needs two buffers, one for a folder and one for a file&#39;s name. GetTempPath finds the folder for temporary files, and GetTempFileName makes an empty file there, with a name no other file has. If either one fails, errno is set by hand, since a Windows call doesn&#39;t set it. Opened as temporary, the file is deleted once it&#39;s closed, like unlink did for us on Linux. Close has an underscore in front, like most of the C runtime&#39;s POSIX names on Windows. The size comes from a sixty-four bit stat, because the plain one on Windows holds thirty-two bits. File size returns minus one when the stat fails, and Adopt checks for that further down. Read at is the part I like. Windows has no pread, and ReadFile takes the offset in an OVERLAPPED structure, which means each call says where it reads, like pread does. That matters for sg serve, where several threads read pages at once. If they all had to move one file position first, a thread could move it under another one&#39;s read. OVERLAPPED is named for reads that carry on while the program does other work, and here it carries the offset and nothing more, in two halves of thirty-two bits. Get OS handle turns our file descriptor into the handle ReadFile wants. A read that fails sets errno to an input output error, for the pager&#39;s message. Write at is its twin, with WriteFile, Windows&#39; own write. It fills in an OVERLAPPED with the offset&#39;s two halves, keeps a count of bytes written, and gets the handle. Then WriteFile writes the page from the data it was given, and write at checks that the count covers the whole page, or sets the error. After the else come Linux and macOS, with the calls we had. They haven&#39;t changed, and each one moved into a function of its own. Open takes the file&#39;s permissions, read and write for us, and read for everyone else. mkstemp makes the temporary file, and unlink takes its name away at once, though the file lives on while it&#39;s open. Close is plain close. The size comes from fstat, as it did. Read at is pread, checking that a whole page came back, as a short read is an error for us too, and write at is pwrite, checking that a whole page went out. That&#39;s the end of the if def, and of what&#39;s different on Windows. The pager&#39;s methods call those six names now. Open and open temporary hand the file descriptor they get to Adopt, as before, and the destructor closes it, with the close we just wrote. Both used to call the POSIX functions themselves, and that was the reason the pager couldn&#39;t build on Windows. Adopt asks for the file&#39;s size, and if that&#39;s minus one, it closes the file and returns the error. Otherwise it keeps the file, and the page count comes from its size, a whole page at a time. Read passes a sixty-four bit offset to read at, the page&#39;s number times the page size, and write passes one to write at, on all three systems. Before, it was an off t, thirty-two bits on Windows. Graph&#39;s open made its folder with mkdir and two arguments. C++17 gave us filesystem&#39;s create directory, which works alike on all three systems, and reports a problem in an error code. A folder that&#39;s there already is fine. Google&#39;s style guide says not to use the filesystem header, and for code that builds on Windows, I think using it is the right call anyway. Export and the benchmark&#39;s make friends tool make their folders like that too. The tests made a fresh folder for each run with mkdtemp, which Windows doesn&#39;t have either, and they change too, in graph test, embed test and export test. Each test&#39;s folder gets a random number in its name, from a random device, and the graph makes the folder when it opens. A run doesn&#39;t find an earlier run&#39;s graph in there, and two runs at once get different folders. In the CMake file, the warning flags depend on the compiler. GCC and Clang share theirs, and MSVC gets level four warnings, and slash utf-8, to read our sources as UTF-8, the way they&#39;re written. Without it, MSVC reads them in Windows&#39; own code page. And cpplint is told we use filesystem, with a line that says why.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=465s" data-seek="465" data-astro-cid-kpaidhwy>7:45</a> Windows reads a program&#39;s arguments in a code page, and that breaks our accents. Our facts are UTF-8, with names like the Réunion Kestrel, and on most Windows computers that code page isn&#39;t UTF-8. A query that names the kestrel would arrive with different bytes for the e, and find nothing. A manifest is an XML file the linker puts inside a program, and since Windows ten, version nineteen oh three, it can ask for UTF-8 as the program&#39;s code page, in its active code page setting. CMake hands the manifest to the linker when it&#39;s in sg&#39;s sources, and it&#39;s added for Windows builds, in an if on WIN32. In main, the Windows header comes in at the top, on Windows, after NOMINMAX, which turns off its min and max macros, as they&#39;d break std min and std max. A small class looks after the console. The console has a code page of its own for what it shows, and without a change, the kestrel&#39;s accent would come out as two odd characters. The class asks for the console&#39;s code page, sets UTF-8 while sg runs, and puts the old one back when main returns. It can&#39;t be copied, as a copy would put the code page back twice, and it keeps the old code page in a member. Main makes one at its start.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=540s" data-seek="540" data-astro-cid-kpaidhwy>9:00</a> MinGW again, on the new code. Not a single error this time, and it links sg for Windows. It can&#39;t run our tests here, as they&#39;re Windows programs, and the real check is MSVC, on a Windows machine, which the release workflow gets from GitHub further on.</p><h3 data-astro-cid-kpaidhwy>The page beside sg</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=558s" data-seek="558" data-astro-cid-kpaidhwy>9:18</a> Now the page&#39;s folder. In the server&#39;s header file, Serve takes the UI&#39;s folder as an argument, before the address and the port, where it used a path compiled into the program. A folder that isn&#39;t there is an error, as a port it can&#39;t listen on is. In server, the signature changes to match, with the folder first, as in the header. The mount point serves the folder it&#39;s given, with the no cache header it had before, which makes the browser ask whether a file has changed before it uses its copy. If the folder is missing, the error says there&#39;s no folder and gives its path, which helps someone with a download more than the old path did. Main finds the folder. On macOS it needs the dyld header, and filesystem and system error come in for paths and their errors, with cstdint for a thirty-two bit size. Program folder asks the system where the running program is, and each system answers in its own way. Windows has GetModuleFileName, in wide characters, which is how Windows likes its paths, and the path without the file&#39;s name is the folder. macOS has NS get executable path, which is asked twice, once with nothing, for the size it needs, and then with a string of that size, for the path. An answer other than zero means it failed, and the function gives up with an empty path. The path it found can be a link, say from slash user slash local slash bin, and canonical follows it to where sg really is, with an error code in case it can&#39;t. And Linux has slash proc slash self slash exe, a link to the running program, which read symlink follows. UI folder looks for a folder called UI beside the program, where a download keeps it. Then it looks in the source tree, for builds like ours, where a change to the page needs a reload and not a new build. Both checks use is directory with an error code, which keeps a folder we can&#39;t read from throwing an exception. When neither is there, the error names the folder a download would have, as that&#39;s the one a user can do something about. It returns a string, as cpp-httplib wants one, and the call to Serve is the last change in main. And Serve gets UI folder&#39;s answer, along with the address and the port.</p><h3 data-astro-cid-kpaidhwy>An archive for each system</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=688s" data-seek="688" data-astro-cid-kpaidhwy>11:28</a> Now the downloads themselves, which start in the CMake file. Programs built with MSVC need Microsoft&#39;s C++ runtime installed, the Visual C++ redistributable, unless they carry their own copy. I&#39;d prefer that a download didn&#39;t ask people to install something else first, and CMAKE_MSVC_RUNTIME_LIBRARY picks the static runtime, multi-threaded, with debug in a debug build. Abseil picks the installed runtime unless it&#39;s told otherwise, and the two can&#39;t be linked together, which I found in Abseil&#39;s CMake file before a Windows build did. cpp-httplib&#39;s install rules are off. The first archive CPack made had cpp-httplib&#39;s header and its CMake files in it, next to sg, as a library we fetch brings its own install rules along. On Linux, sg carries its own C++ standard library, linked into it. Rocky Linux nine has GCC eleven&#39;s, older than the GCC twelve we build with, and without its own, sg wouldn&#39;t start there. In the browser build, the explorer&#39;s folder goes in a zip of its own, and its name ends in web, as a browser is the one system it needs. For the rest, install rules say what a download holds. sg goes at the top of the archive. The UI&#39;s folder goes beside it, which is where sg now looks for it. The facts go in a folder called data, for sg load, and the README and the licence go at the top, next to sg. CPack is CMake&#39;s packer, and it reads those rules too. Each archive&#39;s name ends with the system and the processor, unless the build is given a name. On a Mac, CMake calls the system Darwin, and the name says macOS in its place. Elsewhere it&#39;s the system and the processor in lower case, Linux x86 64, for example. The release names the Windows and Mac archives. Linux gets a tar gz, and Windows and macOS get a zip, which both open with a double-click. And the include of CPack at the end turns all of that into a config file for the cpack command. In the Dockerfile, the Linux package build starts from Ubuntu twenty-two oh four. Two new pairs of stages make the Linux and web downloads, and the Linux one is built for the processor of the machine that builds it, x86 on most computers, and Arm on newer Macs and on some servers. Docker build&#39;s output flag writes the archive into a folder on our side, called dist. In each pair, one stage packs what passed its tests, and the other keeps the archive. Twenty-two oh four is older than our CI&#39;s system, on purpose, and I&#39;ll show why in a moment. Its standard support runs into twenty twenty-seven, and it&#39;s the oldest Ubuntu I&#39;d like sg to run on. It installs GCC twelve, newer than twenty-two oh four&#39;s default, eleven, with Ninja, pip, and the certificates that HTTPS downloads need. Then CMake comes from Python&#39;s package index, as twenty-two oh four&#39;s own CMake is older than the three point two eight we need, and CC and CXX point CMake at GCC twelve. It configures, builds, runs the tests and packs, with cpack writing to a packages folder. A scratch stage, an empty image, keeps the archive alone, and the output flag writes that one file. Web package packs what the explorer&#39;s stage built, in that way too. And git ignores dist, the folder they go to.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=891s" data-seek="891" data-astro-cid-kpaidhwy>14:51</a> Let&#39;s pack sg for the Mac, on this Mac. Two architectures, arm64 and x86 64, make a universal binary, one file with a program for Apple&#39;s processors and one for Intel&#39;s, and a deployment target of macOS thirteen lets it run on macOS thirteen and later. The build compiles everything twice, once for each processor. Lipo says what&#39;s inside, and it&#39;s both. CPack makes the zip, named for a universal Mac, and inside it there&#39;s sg, the UI&#39;s folder, the data, the licence and the README, and nothing of cpp-httplib&#39;s this time.</p><h3 data-astro-cid-kpaidhwy>The oldest Linux</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=928s" data-seek="928" data-astro-cid-kpaidhwy>15:28</a> Now, why Ubuntu twenty-two oh four. Our CI builds on twenty-four oh four, and this copies the sg it built out of the image, to try it on older systems. On twenty-two oh four, it doesn&#39;t start. It asks for functions from glibc two point three eight, the C library, and twenty-two oh four has two point three five. A program built against a newer glibc asks for its newer functions. Debian twelve doesn&#39;t start it either, with two point three six. The usual answer is to build on the oldest system you&#39;d like to run on, which is why the Linux download builds on twenty-two oh four. Docker builds the archive, after the tests pass inside it. And here it is on five systems. The loop starts a container of each system, with dist mounted inside it, unpacks the archive there, and loads the Wikidata facts with sg. It prints the first line sg says, or the glibc version it asked for. Ubuntu twenty oh four fails, with an older glibc again, and I&#39;m fine with that, since its standard support has ended. Ubuntu twenty-two oh four, Debian twelve, Fedora forty-one and Rocky Linux nine all load the twenty-one thousand eight hundred and thirty-four nodes. Rocky Linux is the one that needs the libstdc++ sg carries, as it has GCC eleven&#39;s.</p><h3 data-astro-cid-kpaidhwy>A release from a tag</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1008s" data-seek="1008" data-astro-cid-kpaidhwy>16:48</a> The release is a separate GitHub Actions workflow, called Release. It starts on a pushed tag that begins with v, like v0.21.0, and it can be run by hand, where it builds the archives and keeps them in the run, and makes no release. Run by hand, it&#39;s a dry run of a release. Its permissions, at the top, let its jobs read the repository and nothing more, unless a job asks for more. Linux&#39;s archives are built in Docker, as on a laptop, with one runner for each processor, as each builds for its own. The private repository, where each episode&#39;s code waits for its video, gets each version&#39;s tag too. Runners there cost Actions minutes, and a Windows minute counts twice and a macOS minute ten times. A tag builds in the public repository and nowhere else, and the private one runs the workflow by hand. The matrix lists two runners, an x86 one and GitHub&#39;s Arm one. Each runs the docker build, and uploads the archive as an artifact, a file the run keeps for later jobs, named after its runner. The web job has that if line too, and needs a single x86 runner, as a WebAssembly build doesn&#39;t depend on the processor. It builds the web package in that way, and uploads the zip as an artifact called web. The Mac job makes one program for Macs with Apple&#39;s processors and with Intel&#39;s, a universal binary. It runs on macOS twenty-six, on an Apple processor, with the configure we just typed. That&#39;s two architectures, a deployment target of macOS thirteen, and the archive&#39;s name, macOS universal. Then it builds, runs the tests, packs, and uploads the zip as an artifact called macos. The tests ran on an Apple processor, which leaves the Intel half untested, and I don&#39;t like shipping a half that nothing ran, when an Intel Mac is easy to get on GitHub. The next job needs the Mac job, which means it starts once the zip is uploaded, and it runs on an Intel Mac, GitHub&#39;s macOS twenty-six Intel runner. It downloads the zip, the one artifact it asks for, unzips it, loads the Wikidata facts, and asks for the red fox&#39;s order, three levels up. Grep fails the job unless the answer is Carnivora. The Windows job runs on Windows Server twenty twenty-five. Its build and test step uses MSVC, through Visual Studio&#39;s generator, which builds each configuration in a separate folder, and that&#39;s why each command names Release. Unless it&#39;s told to stop, PowerShell carries on after a failing command, and the first line of each step tells it to. Then it configures with the archive&#39;s name, windows x64, builds in parallel, and runs the tests, which take dash C Release too. After the tests comes a step that asks for the Réunion Kestrel, a name with an accent in it, from PowerShell. It stops on a failing command too, loads the Wikidata facts into a graph, and runs the query. The rows come back as lines of text, and it fails the job unless one of them has the kestrel&#39;s Latin name, Falco duboisi, which checks the manifest on a real Windows machine. Then cpack packs it, with dash C Release, as Visual Studio&#39;s build can hold more than one configuration, and the zip is uploaded. Last is the release job, which makes the release once all the archives are built, with a file of their checksums, and one signed attestation that covers all of them. It needs all five of the jobs above it, by name, and waits for them to finish. It runs on a tag pushed to the public repository, and a run by hand doesn&#39;t make a release, even on a tag. It&#39;s also the one job that asks for more permissions, three of them, to write the release, and to get a token and write attestations with it. It downloads all the artifacts into one folder, merged, and writes their SHA-256 checksums to SHA256SUMS. Attest build provenance signs one statement, through Sigstore, that names each archive by its SHA-256, and the workflow, commit and repository that built them. You can check a download against it with the GitHub command line. Then come the notes, which start with the tag&#39;s message, and the checkout step doesn&#39;t fetch that, as it fetches the commit alone. A git fetch gets the tag, and git tag list writes its message into a notes file. A line after it points at the README for which file to download, and GitHub&#39;s command line makes the release with all the files, titled smollerGraph and the version.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1275s" data-seek="1275" data-astro-cid-kpaidhwy>21:15</a> My first push sent all eight of today&#39;s tags at once, and nothing started. GitHub doesn&#39;t start workflows for a push of more than three tags, which I didn&#39;t know. Pushed again on its own, v0.21.0 started the release, and this is its run. The five builds start together. Windows took the longest, four and a half minutes, and the Mac took three, building everything twice. The Intel Mac&#39;s check took seven seconds once the zip was there, and the release job made the release in under five minutes from the push.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1305s" data-seek="1305" data-astro-cid-kpaidhwy>21:45</a> Here&#39;s the release, with the tag&#39;s message as its notes, and the line to the README. Below them are the five archives, the checksums, and the source code, which GitHub adds to each release.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1316s" data-seek="1316" data-astro-cid-kpaidhwy>21:56</a> Now let&#39;s be someone who downloads it. GitHub&#39;s command line fetches the Mac zip and the checksums. shasum checks the zip against its line, and it matches. gh attestation verify checks the signed statement, that this zip came from our release workflow, in our repository, at the tag. Unzipped, sg loads the Wikidata facts, and a query names the kestrel, accent and all, as the Windows job did. It comes back with its Latin name, Falco duboisi, and its genus, Falco. A zip downloaded in a browser is a different story on a Mac. sg isn&#39;t signed with an Apple Developer ID, and macOS won&#39;t open it until you allow it in Privacy and Security, or x attr takes the download&#39;s quarantine mark off it. The README has the command.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1360s" data-seek="1360" data-astro-cid-kpaidhwy>22:40</a> The web zip holds the explorer from GitHub Pages, and a plain web server can serve it. Here a static file server on this Mac serves the unzipped folder. The page builds the graph in its own memory when it opens, and the search finds the red fox, like the version on GitHub Pages does.</p><h3 data-astro-cid-kpaidhwy>A record and a README</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1379s" data-seek="1379" data-astro-cid-kpaidhwy>22:59</a> The version goes up to zero point twenty-one, and the tag v0.21.0 is what started the release. Decision record twenty-five says why smollerGraph has downloads, and how they&#39;re made. The context is what we saw at the start, the calls Windows doesn&#39;t have, the page&#39;s folder compiled in, and glibc two point three eight. The decision lists the Windows calls, the manifest, the folder beside sg, CMake&#39;s install rules with CPack, Ubuntu twenty-two oh four for Linux, and the workflow. One alternative was cross-compiling it all on one Linux runner. That builds Windows with GCC and not MSVC, and needs macOS&#39;s SDK off a Mac, which Apple&#39;s licence doesn&#39;t allow. Signing is in there too, left for later. The consequences are an unsigned sg, nothing older than Ubuntu twenty-two oh four or Debian twelve, and Windows code that CI doesn&#39;t build until a release. It goes in the decisions&#39; index, under packaging and deploying. The README gets a section called Downloads, near the top, with a table of which file is for which system, what&#39;s inside one, and the commands to load and serve the facts. After the quarantine note for macOS come the two commands that check a download, the checksums and the attestation.</p><h3 data-astro-cid-kpaidhwy>What&#39;s missing</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1454s" data-seek="1454" data-astro-cid-kpaidhwy>24:14</a> A few things are left for later. sg isn&#39;t signed, and macOS makes you take the quarantine mark off by hand. Signing needs an Apple Developer ID and a Windows code signing certificate, which both cost money each year, and I&#39;d like a few more people downloading it before that&#39;s worth it. Homebrew, winget and apt would install sg with one command, each with a manifest or a repository to keep up. The Windows build passed its tests and the kestrel check on GitHub&#39;s runner, and I&#39;d still like someone to unzip it on a desktop and try the page. And Windows and macOS build when we release, where CI on each change would catch a broken Windows build the day it breaks, and not on release day.</p><h3 data-astro-cid-kpaidhwy>Wrap-up</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1496s" data-seek="1496" data-astro-cid-kpaidhwy>24:56</a> smollerGraph builds on Windows now, sg finds its page in a folder beside it, and CPack packs it for each system, with Linux built on the oldest Ubuntu we support. A version&#39;s tag makes a release, with sg for Linux, macOS and Windows, and the explorer, each tested on its own system and checked with a checksum and an attestation. If you&#39;re shipping a C++ program, I&#39;d build the Linux one on the oldest system you support from the start. GLIBC two point three eight caught me out, after Windows went fine on the first try.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1527s" data-seek="1527" data-astro-cid-kpaidhwy>25:27</a> Have you shipped a C++ program as downloads, and did you sign it, or leave it unsigned like we did? Tell me in the comments, and subscribe if you&#39;d like to follow smollerGraph as it grows. I hope you find this useful, and thanks for watching.</p></div></section></main><aside aria-labelledby="chapters" data-astro-cid-kpaidhwy><div class="mini-slot" data-mini-slot data-astro-cid-kpaidhwy></div><h2 class="section-title" id="chapters" data-astro-cid-kpaidhwy>Chapters</h2><ol class="chapters" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg" data-seek="0" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:00</span><span data-astro-cid-kpaidhwy>Intro</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=35s" data-seek="35" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:35</span><span data-astro-cid-kpaidhwy>Last time</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=63s" data-seek="63" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:03</span><span data-astro-cid-kpaidhwy>Why downloads</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=162s" data-seek="162" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>2:42</span><span data-astro-cid-kpaidhwy>Files on Windows</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=557s" data-seek="557" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>9:17</span><span data-astro-cid-kpaidhwy>The page beside sg</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=688s" data-seek="688" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>11:28</span><span data-astro-cid-kpaidhwy>An archive for each system</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=927s" data-seek="927" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>15:27</span><span data-astro-cid-kpaidhwy>The oldest Linux</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1008s" data-seek="1008" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>16:48</span><span data-astro-cid-kpaidhwy>A release from a tag</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1378s" data-seek="1378" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>22:58</span><span data-astro-cid-kpaidhwy>A record and a README</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1453s" data-seek="1453" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>24:13</span><span data-astro-cid-kpaidhwy>What&#39;s missing</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=4KeV9agC7Bg&amp;t=1495s" data-seek="1495" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>24:55</span><span data-astro-cid-kpaidhwy>Wrap-up</span></a></li></ol></aside></div><nav class="wrap pager" aria-label="Episodes" data-astro-cid-kpaidhwy><a class="prev" href="/ep020-a-library/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>← Episode 20</span><span data-astro-cid-kpaidhwy>Packaging a C++ library for CMake FetchContent</span></a><a class="next" href="/ep022-coverage/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>Episode 22 →</span><span data-astro-cid-kpaidhwy>Test coverage in C++ with Clang and llvm-cov</span></a></nav><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html>

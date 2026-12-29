@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Graph database benchmark of Neo4j vs Kùzu | smollerGraph</title><meta name="description" content="A first benchmark on a million relationships, with the same two-hop question asked of smollerGraph, Neo4j and Kùzu."><link rel="canonical" href="https://smollergraph.github.io/ep003-how-slow-is-it/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="video.episode"><meta property="og:title" content="Graph database benchmark of Neo4j vs Kùzu"><meta property="og:description" content="A first benchmark on a million relationships, with the same two-hop question asked of smollerGraph, Neo4j and Kùzu."><meta property="og:url" content="https://smollergraph.github.io/ep003-how-slow-is-it/"><meta property="og:locale" content="en_GB"><meta property="og:image" content="https://smollergraph.github.io/thumbs/ep003-how-slow-is-it.7a7cba7ff3.jpg"><meta property="og:image:alt" content="Graph database benchmark of Neo4j vs Kùzu | Building smollerGraph"><meta name="twitter:card" content="summary_large_image"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"Graph database benchmark of Neo4j vs Kùzu | Building smollerGraph","description":"We measure smollerGraph against Neo4j and Kùzu on a made-up social graph of a hundred thousand people and a million relationships, generated with a fixed seed so each machine gets an identical one. sg load reports how long loading takes, a new sg bench command times a two-hop walk from a thousand people, and a Python script loads the graph into Kùzu and Neo4j, in Docker, to ask them for those people too. We chart the results and go through why smollerGraph is slow where it's slow, and quick where it's quick, for now.","thumbnailUrl":["https://smollergraph.github.io/thumbs/ep003-how-slow-is-it.7a7cba7ff3.jpg"],"uploadDate":"2026-10-21","duration":"PT0H20M20S","embedUrl":"https://www.youtube.com/embed/8yGPJej4jGQ","url":"https://www.youtube.com/watch?v=8yGPJej4jGQ","hasPart":[{"@type":"Clip","name":"Intro","startOffset":0,"endOffset":41,"url":"https://www.youtube.com/watch?v=8yGPJej4jGQ"},{"@type":"Clip","name":"Last time","startOffset":41,"endOffset":85,"url":"https://www.youtube.com/watch?v=8yGPJej4jGQ&t=41s"},{"@type":"Clip","name":"Today","startOffset":85,"endOffset":116,"url":"https://www.youtube.com/watch?v=8yGPJej4jGQ&t=85s"},{"@type":"Clip","name":"A million relationships","startOffset":116,"endOffset":348,"url":"https://www.youtube.com/watch?v=8yGPJej4jGQ&t=116s"},{"@type":"Clip","name":"Timing it","startOffset":348,"endOffset":614,"url":"https://www.youtube.com/watch?v=8yGPJej4jGQ&t=348s"},{"@type":"Clip","name":"Neo4j and Kùzu","startOffset":614,"endOffset":1036,"url":"https://www.youtube.com/watch?v=8yGPJej4jGQ&t=614s"},{"@type":"Clip","name":"The numbers","startOffset":1036,"endOffset":1090,"url":"https://www.youtube.com/watch?v=8yGPJej4jGQ&t=1036s"},{"@type":"Clip","name":"Why, for now","startOffset":1090,"endOffset":1160,"url":"https://www.youtube.com/watch?v=8yGPJej4jGQ&t=1090s"},{"@type":"Clip","name":"Wrap-up","startOffset":1160,"endOffset":1220,"url":"https://www.youtube.com/watch?v=8yGPJej4jGQ&t=1160s"}]}</script><meta property="video:release_date" content="2026-10-21"><meta property="video:duration" content="1220"><meta property="video:tag" content="graph database"><meta property="video:tag" content="benchmark"><meta property="video:tag" content="neo4j"><meta property="video:tag" content="kuzu"><meta property="video:tag" content="kùzu"><meta property="video:tag" content="c++"><meta property="video:tag" content="cypher"><meta property="video:tag" content="database performance"><meta property="video:tag" content="two-hop query"><meta property="video:tag" content="storage engine"><meta property="video:tag" content="social graph"><meta property="video:tag" content="from scratch"><meta property="video:tag" content="smollergraph"><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.player[data-astro-cid-g2mknjow]{aspect-ratio:16/9;border:1px solid var(--line);box-shadow:8px 8px 0 var(--surface-2);background:#000;position:relative}.player[data-astro-cid-g2mknjow].away:after{content:"In the mini player";font:.85rem var(--font-mono);color:var(--faint);place-items:center;display:grid;position:absolute;inset:0}.screen[data-astro-cid-g2mknjow],.frame[data-astro-cid-g2mknjow]{width:100%;height:100%}.frame[data-astro-cid-g2mknjow]{overflow:hidden}.frame[data-astro-cid-g2mknjow] iframe,.start[data-astro-cid-g2mknjow],.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{border:0;width:100%;height:100%;display:block}.start[data-astro-cid-g2mknjow]{cursor:pointer;background:0 0;padding:0;position:relative}.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{object-fit:cover}.screen[data-astro-cid-g2mknjow].docked{z-index:9;position:fixed}.docked[data-astro-cid-g2mknjow] .frame[data-astro-cid-g2mknjow]{border:1px solid var(--line);box-shadow:6px 6px 0 var(--shadow);background:#000}.screen[data-astro-cid-g2mknjow].corner{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));aspect-ratio:16/9;width:min(58vw,340px);height:auto}.close[data-astro-cid-g2mknjow]{border:1px solid var(--line);background:var(--surface-2);width:26px;height:26px;color:var(--muted);cursor:pointer;padding:0;display:none;position:absolute;top:-12px;right:-12px}.close[data-astro-cid-g2mknjow]:hover{color:var(--ember-2);border-color:var(--ember)}.close[data-astro-cid-g2mknjow] svg{fill:currentColor;width:12px;height:12px;margin:auto;display:block}.docked[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{display:block}.corner[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{right:-6px}.docked[data-astro-cid-g2mknjow] .start[data-astro-cid-g2mknjow] .play{width:55px;height:40px}.start[data-astro-cid-g2mknjow] .play{width:88px;height:64px;color:var(--ember);filter:drop-shadow(6px 6px 0 var(--shadow));transition:color .12s;position:absolute;top:50%;left:50%;translate:-50% -50%}.start[data-astro-cid-g2mknjow]:hover .play,.start[data-astro-cid-g2mknjow]:focus-visible .play{color:var(--ember-2)}.draft[data-astro-cid-g2mknjow]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;padding:24px;display:grid}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]{background:rgb(var(--bg-rgb) / .8);gap:12px;margin:0;padding:20px 28px;display:grid}.draft[data-astro-cid-g2mknjow] .display[data-astro-cid-g2mknjow]{font-size:clamp(2rem,6vw,4rem)}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]>span[data-astro-cid-g2mknjow]:last-child{color:var(--muted);font-family:var(--font-mono);font-size:.85rem}}
+@layer aphrodite{.draft-banner[data-astro-cid-kpaidhwy]{z-index:3;padding:8px var(--gutter);background:var(--ember-2);color:var(--on-ember);font:600 .85rem var(--font-mono);text-align:center;margin:0;position:fixed;inset:auto 0 0}.muted[data-astro-cid-kpaidhwy]{color:var(--muted)}.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:48px;margin-top:40px;display:grid}main[data-astro-cid-kpaidhwy]{min-width:0}main[data-astro-cid-kpaidhwy]>section[data-astro-cid-kpaidhwy]{margin-top:56px}.description[data-astro-cid-kpaidhwy]{margin:32px 0 0;font-size:1.05rem}.topics[data-astro-cid-kpaidhwy]{margin:16px 0 0}aside[data-astro-cid-kpaidhwy]{--top:calc(var(--bar-h,0px) + 24px);top:var(--top);max-height:calc(100vh - var(--top) - 24px);flex-direction:column;transition:top .2s,max-height .2s;display:flex;position:sticky}html:has(.bar.away:not(:focus-within)) aside[data-astro-cid-kpaidhwy]{--top:24px}@media (prefers-reduced-motion:reduce){aside[data-astro-cid-kpaidhwy]{transition:none}}.mini-slot[data-astro-cid-kpaidhwy]{aspect-ratio:16/9;flex-shrink:0;margin-bottom:32px;display:none}@media (width>=901px){html.mini-docked .mini-slot[data-astro-cid-kpaidhwy]{display:block}}.time[data-astro-cid-kpaidhwy]{font-family:var(--font-mono);color:var(--ember-2);font-variant-numeric:tabular-nums;font-size:.85rem;text-decoration:none}a[data-astro-cid-kpaidhwy].time:hover{text-decoration:underline}.chapters[data-astro-cid-kpaidhwy]{overscroll-behavior:contain;scrollbar-width:thin;border-left:3px solid var(--line);min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{color:var(--text);grid-template-columns:4.5em 1fr;gap:8px;padding:7px 12px;line-height:1.4;text-decoration:none;display:grid}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{background:var(--surface);box-shadow:-3px 0 0 var(--ember)}.chapters[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{padding-top:1px}.steps[data-astro-cid-kpaidhwy]{border-top:1px solid var(--line);margin:20px 0 0;padding:0;list-style:none}.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{border-bottom:1px solid var(--line);grid-template-columns:4.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 16px;padding:12px 0;display:grid}.step[data-astro-cid-kpaidhwy]{flex-wrap:wrap;align-items:baseline;gap:4px 14px;display:flex}.step[data-astro-cid-kpaidhwy] code[data-astro-cid-kpaidhwy]{color:var(--code)}.links[data-astro-cid-kpaidhwy]{gap:14px;font-size:.95rem;display:flex}.transcript[data-astro-cid-kpaidhwy] h3[data-astro-cid-kpaidhwy]{margin:36px 0 12px;font-size:1.15rem}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy]{color:var(--prose);margin:0 0 16px}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{margin-right:6px}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr 1fr;gap:24px;margin-top:72px;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{background:var(--surface);border:1px solid var(--line);color:var(--text);gap:4px;padding:18px 20px;text-decoration:none;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{border-color:var(--ember)}.next[data-astro-cid-kpaidhwy]{text-align:right}@media (width<=900px){.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr);gap:40px}aside[data-astro-cid-kpaidhwy]{grid-row:2;max-height:none;position:static}main[data-astro-cid-kpaidhwy]{display:contents}main[data-astro-cid-kpaidhwy]>.player{grid-row:1}}@media (width<=600px){.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{grid-template-columns:4em minmax(0,1fr)}.links[data-astro-cid-kpaidhwy]{grid-column:2}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr}}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><p class="kicker"><a href="/episodes/">Episodes</a><span>Episode 03</span><span>20 min</span><a href="https://www.youtube.com/watch?v=8yGPJej4jGQ">Watch on YouTube</a></p><h1>Graph database benchmark of Neo4j vs Kùzu</h1><p class="about">A first benchmark on a million relationships, with the same two-hop question asked of smollerGraph, Neo4j and Kùzu.</p></header><div class="wrap layout" data-astro-cid-kpaidhwy><main data-astro-cid-kpaidhwy><div class="player" data-player="8yGPJej4jGQ" data-title="Graph database benchmark of Neo4j vs Kùzu | Building smollerGraph" data-astro-cid-g2mknjow><div class="screen" data-astro-cid-g2mknjow><div class="frame" data-astro-cid-g2mknjow><button type="button" class="start" aria-label="Play Graph database benchmark of Neo4j vs Kùzu | Building smollerGraph" data-astro-cid-g2mknjow><img src="/thumbs/ep003-how-slow-is-it.7a7cba7ff3.webp" class="astro-g2mknjow" alt="" width="1280" height="720" data-astro-cid-g2mknjow><svg class="play" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="22" height="16" fill="currentColor"></rect><path d="M8 4h2v8h-2zM10 5h2v6h-2zM12 6h2v4h-2zM14 7h2v2h-2z" fill="var(--on-ember)"></path></svg></button></div><button type="button" class="close" aria-label="Close the mini player" data-astro-cid-g2mknjow><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></div></div><script type="module">var e=`https://www.youtube-nocookie.com`,t=document.querySelector(`[data-player]`),n=t?.querySelector(`.screen`),r=t?.querySelector(`.frame`);if(t&&n&&r){let i=document.querySelector(`[data-mini-slot]`),a=(t,n,r=[])=>t.contentWindow?.postMessage(JSON.stringify({event:`command`,func:n,args:r}),e),o=!0,s=!1,c=!1,l=``,u=()=>{if(!s)return;let e=i?.getClientRects().length?i.getBoundingClientRect():null,t=e?`${e.left},${e.top},${e.width},${e.height}`:`corner`;t!==l&&(l=t,n.classList.toggle(`corner`,!e),e?Object.assign(n.style,{left:`${e.left}px`,top:`${e.top}px`,width:`${e.width}px`,height:`${e.height}px`}):n.removeAttribute(`style`)),requestAnimationFrame(u)},d=e=>{s=e,l=``,document.documentElement.classList.toggle(`mini-docked`,e),t.classList.toggle(`away`,e),n.classList.toggle(`docked`,e),e?requestAnimationFrame(u):(n.classList.remove(`corner`),n.removeAttribute(`style`))},f=()=>{let e=!o&&!c;e!==s&&d(e)},p=n=>{let i=r.querySelector(`iframe`);if(i){a(i,`seekTo`,[n,!0]),a(i,`playVideo`);return}let o=document.createElement(`iframe`),s=new URLSearchParams({autoplay:`1`,enablejsapi:`1`,rel:`0`,start:String(Math.floor(n))});o.src=`${e}/embed/${t.dataset.player}?${s}`,o.title=t.dataset.title??``,o.allow=`autoplay; encrypted-media; picture-in-picture; fullscreen`,o.allowFullscreen=!0,r.replaceChildren(o)};t.dataset.follow!==`no`&&new IntersectionObserver(([e])=>{o=e.intersectionRatio>=.5||e.boundingClientRect.top>0,o&&(c=!1),f()},{threshold:[0,.5,1]}).observe(t),t.querySelector(`.start`)?.addEventListener(`click`,()=>p(0)),n.querySelector(`.close`)?.addEventListener(`click`,()=>{let e=r.querySelector(`iframe`);e&&a(e,`pauseVideo`),c=!0,f()}),document.addEventListener(`click`,e=>{let t=e.target.closest(`a[data-seek]`);!t||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),c=!1,p(Number(t.dataset.seek)),f())})}</script><p class="description" data-astro-cid-kpaidhwy>We measure smollerGraph against Neo4j and Kùzu on a made-up social graph of a hundred thousand people and a million relationships, generated with a fixed seed so each machine gets an identical one. sg load reports how long loading takes, a new sg bench command times a two-hop walk from a thousand people, and a Python script loads the graph into Kùzu and Neo4j, in Docker, to ask them for those people too. We chart the results and go through why smollerGraph is slow where it&#39;s slow, and quick where it&#39;s quick, for now.</p><p class="topics muted" data-astro-cid-kpaidhwy>Topics: <a href="/episodes/?topic=graph-databases" data-astro-cid-kpaidhwy>Graph databases</a>, <a href="/episodes/?topic=performance" data-astro-cid-kpaidhwy>Performance</a></p><section aria-labelledby="code" data-astro-cid-kpaidhwy><h2 class="section-title" id="code" data-astro-cid-kpaidhwy>The code</h2><p class="muted" data-astro-cid-kpaidhwy>Each step on screen is a tag in <a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-kpaidhwy>the database&#39;s repository</a>. The code at the end of the episode is <a href="https://github.com/smollerGraph/smollerGraph/tree/ep003/end" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep003/end</code></a>.</p><ol class="steps" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=117s" data-seek="117" data-astro-cid-kpaidhwy>1:57</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep003/step-1</code><span class="muted" data-astro-cid-kpaidhwy>A million relationships</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep003/step-1" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep002/end...ep003/step-1" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=348s" data-seek="348" data-astro-cid-kpaidhwy>5:48</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep003/step-2</code><span class="muted" data-astro-cid-kpaidhwy>Timing it</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep003/step-2" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep003/step-1...ep003/step-2" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=614s" data-seek="614" data-astro-cid-kpaidhwy>10:14</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep003/step-3</code><span class="muted" data-astro-cid-kpaidhwy>Neo4j and Kùzu</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep003/step-3" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep003/step-2...ep003/step-3" data-astro-cid-kpaidhwy>Changes</a></span></li></ol></section><section aria-labelledby="transcript" data-astro-cid-kpaidhwy><div class="transcript" data-astro-cid-kpaidhwy><h2 class="section-title" id="transcript" data-astro-cid-kpaidhwy>Transcript</h2><h3 data-astro-cid-kpaidhwy>Intro</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ" data-seek="0" data-astro-cid-kpaidhwy>0:00</a> Hello and welcome back to episode three, where we&#39;re going to find out how smollerGraph holds up against Neo4j and Kùzu, on a graph of a million relationships. Let&#39;s begin with a quick look at where we&#39;re going to be by the end of the episode.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=14s" data-seek="14" data-astro-cid-kpaidhwy>0:14</a> By the end, we&#39;re going to have seen smollerGraph load a million relationships about twenty times slower than Kùzu, and walk two hops about eleven times quicker than Neo4j, along with why, for now.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=27s" data-seek="27" data-astro-cid-kpaidhwy>0:27</a> On the website of the series, you can find more information about the project. The code is open source on GitHub, tagged at each step of each episode, so that you can follow along, and each episode has a page here, with its chapters and its code.</p><h3 data-astro-cid-kpaidhwy>Last time</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=42s" data-seek="42" data-astro-cid-kpaidhwy>0:42</a> Now, before we get to today&#39;s work, let&#39;s quickly go over what we did last time. We set up a Docker build, with GitHub Actions running it on each push. We wrote a pager, which reads and writes a file in pages of four kilobytes, and files of fixed-size records packed into those pages. The graph moved onto node and relationship records, with each node at the head of a chain of its relationships, and the tests from episode one passed without a change. With sg load and sg walk, a graph we load once can be walked by a later run. And we saw what&#39;s slow: each relationship we add reads or writes six pages. Today, we&#39;re going to find out what that costs, on a graph a lot bigger than ten animals.</p><h3 data-astro-cid-kpaidhwy>Today</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=85s" data-seek="85" data-astro-cid-kpaidhwy>1:25</a> Today, we&#39;re going to measure smollerGraph for the first time. We write a small generator, which makes up a social graph of a hundred thousand people and a million friendships. Then sg learns to time its loads and its walks. A script loads the generated graph into Kùzu and into Neo4j, and asks all three databases one question, for those thousand people. We chart what it measured, and go through why smollerGraph is slow where it&#39;s slow, and quick where it&#39;s quick. All right, let&#39;s get started with the graph.</p><h3 data-astro-cid-kpaidhwy>A million relationships</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=117s" data-seek="117" data-astro-cid-kpaidhwy>1:57</a> For a benchmark, ten animals won&#39;t do, and we want a graph we can make again on any machine. So we write a generator, a program of its own in the tools folder, make friends dot c c. It includes charconv, for reading its arguments as numbers, as text that from chars turns into an integer. Its comment, at the top, says what it writes: a made-up social graph, where people each know a number of others, picked at random. It writes them as smollerGraph facts, and as CSV files that Neo4j and Kùzu can import, along with the people to start our queries from. Then it includes cstdint, and filesystem, for making the folder it writes to. Fstream is for writing files, iostream for printing, and random for a random number generator, along with string, string view and system error. In an unnamed namespace, Parse count reads an argument as a whole number with from chars, and checks that the whole argument was read, and that the number is more than zero. Main takes three arguments: how many people, how many friends each, and a folder. Both counts are read with Parse count, and with a wrong number of arguments, or a count it can&#39;t read, it prints how to use it and returns one. It creates the folder, with an error code, as the style guide doesn&#39;t use exceptions, and says why when it can&#39;t. The folder&#39;s path is a string, and each file&#39;s path is the folder with the file&#39;s name on the end. Then it opens four files in the folder, as output file streams, each of which creates its file, or empties one that&#39;s already there. Each stream gets a name for what it holds. Friends dot txt holds the facts for smollerGraph, people dot csv a name a line for the other two databases, and knows dot csv a pair of names a line, one for each friendship. Starts dot txt is the people our queries are going to start from. The first loop writes each person&#39;s name, from Person one up to the number we asked for. Then comes the random number generator, a Mersenne Twister, which the standard library calls m t one nine nine three seven, given a fixed seed, forty-two. Its comment says why we use its raw numbers: the standard defines them to the bit, so each run, on any machine, writes an identical graph. The distributions that turn them into a range differ between standard libraries, so GCC and Clang would make different graphs with those. For each person, and for each of their friends, we pick someone at random, as the remainder of a random number divided by the number of people, plus one. That&#39;s very slightly biased towards smaller numbers, which doesn&#39;t matter here. The loop around it picks again when it lands on the person themselves. It&#39;s a do while loop, which runs its body once before it checks its condition, as there&#39;s no pick to check until we&#39;ve made one. Its comment says why: nobody is their own friend, so no walk uses one relationship twice, which Neo4j&#39;s patterns don&#39;t allow. Each friendship goes into the facts file as a pattern, and into knows dot csv as a pair. Then we pick a thousand people at random to start from, and print what we wrote. The number of relationships is worked out as a sixty-four bit number, as a big enough graph would overflow thirty-two bits. In CMake, make friends is an executable of its own, built from that one file, as it doesn&#39;t need the database at all. And git ignores bench slash data, where the generated files go, as they&#39;re tens of megabytes, and anyone can make them again.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=324s" data-seek="324" data-astro-cid-kpaidhwy>5:24</a> Let&#39;s build it, and ask for a hundred thousand people with ten friends each, into bench slash data. That&#39;s a million relationships, written in about a second. The four files are there, and the facts file is the biggest, at around forty megabytes, as each fact spells out both names in full. The first lines show Person one&#39;s first friends, as facts for smollerGraph, and as pairs of names for the other two.</p><h3 data-astro-cid-kpaidhwy>Timing it</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=349s" data-seek="349" data-astro-cid-kpaidhwy>5:49</a> Now sg learns to time its own loads and walks. In main dot c c, we include algorithm, for sorting, and chrono, the standard library&#39;s header for time, where a duration carries its unit in its type. Then cstddef for sizes, iomanip, for printing numbers with a fixed number of decimals, and vector. Inside the unnamed namespace, a using alias names the clock we&#39;re going to read, standard chrono steady clock. A steady clock can&#39;t go backwards, unlike the time of day, which the system can change under us, so it&#39;s the one to time things with. The usage message gains a third command, bench, for timing walks. Parse hops is new, a function of its own in the namespace. It reads the number of hops, and says what&#39;s wrong when it can&#39;t. It&#39;s the from chars code that walk had, which reads the number and checks that it read the whole argument. It returns true when the number is good, and otherwise prints what&#39;s wrong and returns false. Its comment says it has to be a whole number that isn&#39;t negative. Walk and bench both need it, so it moved out of Walk into a function of its own. Load now notes the time before loading the facts, and after them works out how long it took, as a duration in seconds. It prints that after the counts, with one decimal, using fixed and set precision. Walk reads its hops with Parse hops, and is otherwise as before. Then comes the new command, bench, which does the timing. Its comment says what it does: it times a walk of a number of hops of one type from each node named in a file. It does that after a first pass that warms the system&#39;s caches, and prints how long opening the graph and the walks took, as JSON. Bench takes the graph, the starts file&#39;s path, the type, the hops as text, and how long the graph took to open. It reads the hops and opens the file. Then it reads the file a line at a time, a name to a line, and turns each name into a node id with Find, and it stops if a name isn&#39;t in the graph. The starts are kept as node ids, so the timed loop doesn&#39;t spend any of its time looking names up. The loop over the file&#39;s lines declares the name inside the for statement, so the name lasts as long as the loop does. With no names at all, there&#39;s nothing to time, so it says so. The total is a size t, the type for counting things in memory. The first loop walks from each start once, without timing, and adds up how many nodes each walk reached. That pass brings the files&#39; pages into the operating system&#39;s cache, as it would be for a database that&#39;s been running for a while. And its total is the answer we&#39;re going to check against the other two databases. The second loop times each walk on its own, from just before the walk to just after it, as a duration in microseconds, and keeps it. Standard sort puts the times in order, from the quickest to the slowest. Sorting a thousand numbers takes no time worth measuring, and it happens after the timed loop anyway. Then we print them as JSON: how long the graph took to open, how many walks, the total, the median, which is the middle of the sorted times, and the ninety-fifth percentile. Ninety-five percent of the walks were quicker than that, so it tells us about the slow ones, which the median hides. In main, bench is a third flag next to load and walk, and anything else still prints the usage. Bench takes four arguments, like walk, and main notes how long opening the graph took, which bench prints. Opening reads each node record for its name, so on a big graph, that&#39;s a number worth watching too.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=569s" data-seek="569" data-astro-cid-kpaidhwy>9:29</a> Let&#39;s load the million relationships into a folder, friends dot sg. Sg reads the facts file a line at a time, and each relationship it adds reads or writes six pages, so this takes a while. It takes about thirteen seconds, for a hundred thousand nodes and a million relationships. Then sg bench opens the graph and times the walks from the thousand starts. Opening took about sixty-six milliseconds, most of it spent reading each node record for its name. The median walk took about seventy-three microseconds, and the ninety-fifth percentile about seventy-nine. So a walk of two hops, which reads about a hundred and twenty pages, takes well under a millisecond, as the operating system has the files in its cache.</p><h3 data-astro-cid-kpaidhwy>Neo4j and Kùzu</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=614s" data-seek="614" data-astro-cid-kpaidhwy>10:14</a> Now the comparison, which is in Python, as Kùzu and Neo4j both have Python libraries, and it lives in the bench folder, as compare dot py. Its docstring, at the top, says what it does: it loads the generated graph into smollerGraph, Kùzu and Neo4j, and times a two-hop walk of KNOWS from each person in starts dot txt in each of them. It does that three times over, and writes the medians to results dot json. It also says how to run it, after building: generate the graph, then run it with uv, with the Kùzu and Neo4j libraries, which uv installs on the fly. And it says that Neo4j runs in Docker. We import json, shutil for removing folders, statistics, for medians, subprocess for running sg and Docker, time, and Path for paths. Then Kùzu&#39;s library, and the Neo4j driver, which talks to a Neo4j server. Root is the repository&#39;s root, two folders up from this file, data is bench slash data, and the Neo4j constant is the image we use, five point two six. The runs constant is three, the number of times each database gets measured. Its comment says why: each database is loaded and timed three times, and the median of each measure is kept, so one unlucky run doesn&#39;t decide the result, say if something else on the machine wakes up halfway through. Then the question all three answer, written in Cypher: from a person found by name, along KNOWS to anyone, and along KNOWS again, counting the distinct people at the end. Its comment says what it asks, and that smollerGraph&#39;s walk answers it with the size of its list. Timed takes a function that asks for one start, and the list of starts. In Python, a function is a value like any other, so each database can hand timed its own way of asking, as a lambda. Its docstring says what it does: it asks for each start once, to warm the caches, and adds up the answers. Then it asks again, timing each one with perf counter, Python&#39;s clock for short times, in microseconds. It sorts the times, and returns the total, the median and the ninety-fifth percentile, like sg bench does. Remove deletes a folder or a file, whichever is there, as Kùzu keeps its database in a single file. SmollerGraph&#39;s function removes the graph folder an earlier run left, and uses sg from the build folder, the one we just built. It times sg load, as a process of its own, from start to exit. Then it runs sg bench, with the graph, the starts file, the type and the hops, and captures what sg prints, as text. It reads that as JSON, drops the two fields the other databases don&#39;t have, and returns the load time with the walks. Kùzu&#39;s function removes its database and its write-ahead log from an earlier run, and opens a database in process, with a connection. The database&#39;s path is a string, as that&#39;s what Kùzu&#39;s library takes. The schema comes first: a node table of people, with the name as its primary key, and a relationship table of KNOWS, from a person to a person. Then we time the two COPY statements, which bring the CSV files into those tables in bulk. The first copies the people from people dot csv, and the second the friendships, from knows dot csv, both of them with no header line. Each COPY is a single statement, and Kùzu works through the file on several cores. We note the time after both of them, and the difference is Kùzu&#39;s load time, the bulk load and nothing else. And the walks are timed by running the Cypher query with the person&#39;s name as a parameter, and reading the count out of its first row. Neo4j&#39;s function needs Docker, as the server runs in a container. A small helper runs a docker command, and stops the script if it fails. It removes any container and volume that an earlier run left behind. The volumes mount our data and the header files into the container, and a named volume holds Neo4j&#39;s database between the two containers we&#39;re going to run. Then we time neo4j admin&#39;s import, Neo4j&#39;s bulk loader, which writes a database from CSV files before the server starts. The import gets the two kinds of file with dash dash nodes and dash dash relationships, each with the label or the type its rows get. Each list of files starts with its header file, which names the columns: the person&#39;s name as their ID, and the start and end of each relationship. Then we start the server in the background, with authentication off and the Bolt port published, on the volume the import wrote. Inside a try, we connect with the driver, and wait for up to two minutes for Bolt to answer, as the server takes a few seconds to start. In a session, we create an index on the name. Like the comment says, it plays the part Kùzu&#39;s primary key plays, so the query finds its start without a scan. We wait for the index to be built, and time the walks, reading the count from the single row each query returns. Finally, whatever happened in the try, the server&#39;s container is removed. Main reads the starts, a name a line, and runs the three in turn. The list pairs a short key for the results file, the name to print, and the function to run. For each one, it runs the benchmark three times, and stops if the runs don&#39;t agree with each other on the answer. Then it keeps the median of each measure across the three runs, with a dictionary comprehension, a dictionary built from a loop in a single expression. And it prints a line, with an f-string that pads the name to thirteen characters, so the numbers line up in columns. The load time gets two decimals and the walks one, and flush makes Python print each line as soon as it&#39;s ready, as the run takes minutes. Each line has the load time, the median, the ninety-fifth percentile, and how many people the walks reached. The two times in microseconds get eight places and one decimal, as the slowest of them run to tens of thousands. Then it checks that all three answers are equal, and stops if they aren&#39;t, as timing three different questions would tell us nothing. Last, it writes the results as JSON, indented by two spaces, so the file reads a field to a line, and a change shows up clearly in a diff. The last two lines run main when the file is run as a script. The two header files for Neo4j are a line each. People dot csv says its column is the person&#39;s ID, and knows dot csv says its two columns are where each relationship starts and where it ends. The README gets a section on running the benchmark, and git ignores the results, along with Python&#39;s cache folder.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=1004s" data-seek="1004" data-astro-cid-kpaidhwy>16:44</a> Let&#39;s run it, with uv and the two libraries. SmollerGraph goes first, with its slow load, and then Kùzu and Neo4j load the graph and answer their a thousand queries, twice each, and all three do that three times over. Neo4j&#39;s part starts a container for the import and another for the server each time, so the whole run takes several minutes, and the recording skips ahead. At the end, the three lines agree on how many people the walks reached, so all three answered one question, and the charts are going to show the rest.</p><h3 data-astro-cid-kpaidhwy>The numbers</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=1036s" data-seek="1036" data-astro-cid-kpaidhwy>17:16</a> Loading first, where smollerGraph was meant to lose. Kùzu copies a million relationships into its tables in about six hundred and thirty milliseconds. Neo4j&#39;s bulk importer takes about eight seconds, and as far as I can tell, most of that is starting Java and the container, as a tiny graph takes nearly as long. SmollerGraph takes about thirteen seconds, which is about twenty times as long as Kùzu, and about one point six times as long as Neo4j.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=1065s" data-seek="1065" data-astro-cid-kpaidhwy>17:45</a> The walk goes the other way round, though. SmollerGraph&#39;s median two-hop walk takes about seventy microseconds. Neo4j&#39;s takes about seven hundred and fifty microseconds, about eleven times as long, and Kùzu&#39;s about fifteen hundred. Kùzu&#39;s slowest walks are slower still, with its ninety-fifth percentile at about seventeen hundred microseconds, while smollerGraph&#39;s is about seventy-three.</p><h3 data-astro-cid-kpaidhwy>Why, for now</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=1091s" data-seek="1091" data-astro-cid-kpaidhwy>18:11</a> So why is smollerGraph slow at one and quick at the other? When it loads, it reads a line, adds a relationship, and reads or writes six pages through a system call each, one relationship at a time, on one core. That&#39;s about six million system calls for a million relationships. Kùzu and Neo4j load the graph in bulk instead. They read the CSV files on several cores, sort what they read, and write their files in large sequential pieces, not a page at a time. When it walks, smollerGraph is a function call inside our own program, written for one question, walking two hops of one type. Kùzu and Neo4j are answering a Cypher query, which they parse, plan and run, through their Python libraries, and in Neo4j&#39;s case over Bolt, to a server in a container. So the walk isn&#39;t a fair fight yet, as smollerGraph has no query language to pay for, and no transactions to keep. And all three were measured warm, with their files in the operating system&#39;s cache, which is what makes our page reads cheap. These numbers are where we start from, and the plan is to measure again as the buffer pool, the index and the Cypher subset come in.</p><h3 data-astro-cid-kpaidhwy>Wrap-up</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=1161s" data-seek="1161" data-astro-cid-kpaidhwy>19:21</a> So, today we wrote a generator for a social graph of a million relationships, which writes an identical graph on any machine. Sg learned to time its loads, and to time its walks with sg bench. And a script asked smollerGraph, Kùzu and Neo4j one question, for a thousand people, and checked that all three answered it alike. SmollerGraph was about twenty times slower than Kùzu to load, and about eleven times quicker than Neo4j to walk, for reasons that have more to do with what it doesn&#39;t do yet than with anything clever. And from here on, each change comes with these charts, before and after.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=1200s" data-seek="1200" data-astro-cid-kpaidhwy>20:00</a> This is going to be an evolving project, so I&#39;d love to hear from you. Let me know in the comments what you&#39;d like smollerGraph measured against next, and if you&#39;d like to follow along, subscribe to the channel. I hope you find this useful, and thanks for watching.</p></div></section></main><aside aria-labelledby="chapters" data-astro-cid-kpaidhwy><div class="mini-slot" data-mini-slot data-astro-cid-kpaidhwy></div><h2 class="section-title" id="chapters" data-astro-cid-kpaidhwy>Chapters</h2><ol class="chapters" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=8yGPJej4jGQ" data-seek="0" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:00</span><span data-astro-cid-kpaidhwy>Intro</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=41s" data-seek="41" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:41</span><span data-astro-cid-kpaidhwy>Last time</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=85s" data-seek="85" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:25</span><span data-astro-cid-kpaidhwy>Today</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=116s" data-seek="116" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:56</span><span data-astro-cid-kpaidhwy>A million relationships</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=348s" data-seek="348" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>5:48</span><span data-astro-cid-kpaidhwy>Timing it</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=614s" data-seek="614" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>10:14</span><span data-astro-cid-kpaidhwy>Neo4j and Kùzu</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=1036s" data-seek="1036" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>17:16</span><span data-astro-cid-kpaidhwy>The numbers</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=1090s" data-seek="1090" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>18:10</span><span data-astro-cid-kpaidhwy>Why, for now</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=8yGPJej4jGQ&amp;t=1160s" data-seek="1160" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>19:20</span><span data-astro-cid-kpaidhwy>Wrap-up</span></a></li></ol></aside></div><nav class="wrap pager" aria-label="Episodes" data-astro-cid-kpaidhwy><a class="prev" href="/ep002-pages-on-disk/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>← Episode 2</span><span data-astro-cid-kpaidhwy>Graph database in C++ with pages on disk</span></a><a class="next" href="/ep004-drawing-the-graph/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>Episode 4 →</span><span data-astro-cid-kpaidhwy>Graph visualization in the browser with D3.js</span></a></nav><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html>

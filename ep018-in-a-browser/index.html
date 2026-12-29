@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Graph database in a browser | smollerGraph</title><meta name="description" content="smollerGraph's library compiled to WebAssembly with Emscripten, unchanged, so the explorer runs in a browser tab on a graph it builds from Wikidata's facts as the page opens, published with the API docs on GitHub Pages."><link rel="canonical" href="https://smollergraph.github.io/ep018-in-a-browser/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="video.episode"><meta property="og:title" content="Graph database in a browser"><meta property="og:description" content="smollerGraph's library compiled to WebAssembly with Emscripten, unchanged, so the explorer runs in a browser tab on a graph it builds from Wikidata's facts as the page opens, published with the API docs on GitHub Pages."><meta property="og:url" content="https://smollergraph.github.io/ep018-in-a-browser/"><meta property="og:locale" content="en_GB"><meta property="og:image" content="https://smollergraph.github.io/thumbs/ep018-in-a-browser.9de338fb9e.jpg"><meta property="og:image:alt" content="Graph database in a browser | Building smollerGraph"><meta name="twitter:card" content="summary_large_image"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"Graph database in a browser | Building smollerGraph","description":"smollerGraph runs in a web browser. Emscripten compiles the library to WebAssembly as it is, as it starts no threads, maps no memory, opens no sockets and keeps its records in fields of fixed widths, and its newer Clang finds five initializers to tidy up. A small C++ file gives JavaScript the questions sg serve answers, as JSON, and the explorer's page asks the graph in the page, which it builds from the Wikidata facts each time it opens. CI builds it in Emscripten's Docker image and publishes it with the API docs, so anyone can try queries, records and similar nodes without installing anything.","thumbnailUrl":["https://smollergraph.github.io/thumbs/ep018-in-a-browser.9de338fb9e.jpg"],"uploadDate":"2026-11-18","duration":"PT0H22M42S","embedUrl":"https://www.youtube.com/embed/qf1DuXS2LRU","url":"https://www.youtube.com/watch?v=qf1DuXS2LRU","hasPart":[{"@type":"Clip","name":"Intro","startOffset":0,"endOffset":68,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU"},{"@type":"Clip","name":"Last time","startOffset":68,"endOffset":100,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU&t=68s"},{"@type":"Clip","name":"Today","startOffset":100,"endOffset":135,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU&t=100s"},{"@type":"Clip","name":"Will it compile?","startOffset":135,"endOffset":195,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU&t=135s"},{"@type":"Clip","name":"WebAssembly","startOffset":195,"endOffset":643,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU&t=195s"},{"@type":"Clip","name":"A newer compiler","startOffset":643,"endOffset":735,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU&t=643s"},{"@type":"Clip","name":"In the page","startOffset":735,"endOffset":954,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU&t=735s"},{"@type":"Clip","name":"Where it ran","startOffset":954,"endOffset":1040,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU&t=954s"},{"@type":"Clip","name":"On GitHub Pages","startOffset":1040,"endOffset":1201,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU&t=1040s"},{"@type":"Clip","name":"A decision record","startOffset":1201,"endOffset":1268,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU&t=1201s"},{"@type":"Clip","name":"What's missing","startOffset":1268,"endOffset":1306,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU&t=1268s"},{"@type":"Clip","name":"Wrap-up","startOffset":1306,"endOffset":1362,"url":"https://www.youtube.com/watch?v=qf1DuXS2LRU&t=1306s"}]}</script><meta property="video:release_date" content="2026-11-18"><meta property="video:duration" content="1363"><meta property="video:tag" content="graph database"><meta property="video:tag" content="webassembly"><meta property="video:tag" content="wasm"><meta property="video:tag" content="emscripten"><meta property="video:tag" content="embind"><meta property="video:tag" content="c++"><meta property="video:tag" content="cmake"><meta property="video:tag" content="javascript"><meta property="video:tag" content="browser"><meta property="video:tag" content="github pages"><meta property="video:tag" content="docker"><meta property="video:tag" content="ci"><meta property="video:tag" content="cypher"><meta property="video:tag" content="smollergraph"><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.player[data-astro-cid-g2mknjow]{aspect-ratio:16/9;border:1px solid var(--line);box-shadow:8px 8px 0 var(--surface-2);background:#000;position:relative}.player[data-astro-cid-g2mknjow].away:after{content:"In the mini player";font:.85rem var(--font-mono);color:var(--faint);place-items:center;display:grid;position:absolute;inset:0}.screen[data-astro-cid-g2mknjow],.frame[data-astro-cid-g2mknjow]{width:100%;height:100%}.frame[data-astro-cid-g2mknjow]{overflow:hidden}.frame[data-astro-cid-g2mknjow] iframe,.start[data-astro-cid-g2mknjow],.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{border:0;width:100%;height:100%;display:block}.start[data-astro-cid-g2mknjow]{cursor:pointer;background:0 0;padding:0;position:relative}.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{object-fit:cover}.screen[data-astro-cid-g2mknjow].docked{z-index:9;position:fixed}.docked[data-astro-cid-g2mknjow] .frame[data-astro-cid-g2mknjow]{border:1px solid var(--line);box-shadow:6px 6px 0 var(--shadow);background:#000}.screen[data-astro-cid-g2mknjow].corner{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));aspect-ratio:16/9;width:min(58vw,340px);height:auto}.close[data-astro-cid-g2mknjow]{border:1px solid var(--line);background:var(--surface-2);width:26px;height:26px;color:var(--muted);cursor:pointer;padding:0;display:none;position:absolute;top:-12px;right:-12px}.close[data-astro-cid-g2mknjow]:hover{color:var(--ember-2);border-color:var(--ember)}.close[data-astro-cid-g2mknjow] svg{fill:currentColor;width:12px;height:12px;margin:auto;display:block}.docked[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{display:block}.corner[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{right:-6px}.docked[data-astro-cid-g2mknjow] .start[data-astro-cid-g2mknjow] .play{width:55px;height:40px}.start[data-astro-cid-g2mknjow] .play{width:88px;height:64px;color:var(--ember);filter:drop-shadow(6px 6px 0 var(--shadow));transition:color .12s;position:absolute;top:50%;left:50%;translate:-50% -50%}.start[data-astro-cid-g2mknjow]:hover .play,.start[data-astro-cid-g2mknjow]:focus-visible .play{color:var(--ember-2)}.draft[data-astro-cid-g2mknjow]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;padding:24px;display:grid}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]{background:rgb(var(--bg-rgb) / .8);gap:12px;margin:0;padding:20px 28px;display:grid}.draft[data-astro-cid-g2mknjow] .display[data-astro-cid-g2mknjow]{font-size:clamp(2rem,6vw,4rem)}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]>span[data-astro-cid-g2mknjow]:last-child{color:var(--muted);font-family:var(--font-mono);font-size:.85rem}}
+@layer aphrodite{.draft-banner[data-astro-cid-kpaidhwy]{z-index:3;padding:8px var(--gutter);background:var(--ember-2);color:var(--on-ember);font:600 .85rem var(--font-mono);text-align:center;margin:0;position:fixed;inset:auto 0 0}.muted[data-astro-cid-kpaidhwy]{color:var(--muted)}.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:48px;margin-top:40px;display:grid}main[data-astro-cid-kpaidhwy]{min-width:0}main[data-astro-cid-kpaidhwy]>section[data-astro-cid-kpaidhwy]{margin-top:56px}.description[data-astro-cid-kpaidhwy]{margin:32px 0 0;font-size:1.05rem}.topics[data-astro-cid-kpaidhwy]{margin:16px 0 0}aside[data-astro-cid-kpaidhwy]{--top:calc(var(--bar-h,0px) + 24px);top:var(--top);max-height:calc(100vh - var(--top) - 24px);flex-direction:column;transition:top .2s,max-height .2s;display:flex;position:sticky}html:has(.bar.away:not(:focus-within)) aside[data-astro-cid-kpaidhwy]{--top:24px}@media (prefers-reduced-motion:reduce){aside[data-astro-cid-kpaidhwy]{transition:none}}.mini-slot[data-astro-cid-kpaidhwy]{aspect-ratio:16/9;flex-shrink:0;margin-bottom:32px;display:none}@media (width>=901px){html.mini-docked .mini-slot[data-astro-cid-kpaidhwy]{display:block}}.time[data-astro-cid-kpaidhwy]{font-family:var(--font-mono);color:var(--ember-2);font-variant-numeric:tabular-nums;font-size:.85rem;text-decoration:none}a[data-astro-cid-kpaidhwy].time:hover{text-decoration:underline}.chapters[data-astro-cid-kpaidhwy]{overscroll-behavior:contain;scrollbar-width:thin;border-left:3px solid var(--line);min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{color:var(--text);grid-template-columns:4.5em 1fr;gap:8px;padding:7px 12px;line-height:1.4;text-decoration:none;display:grid}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{background:var(--surface);box-shadow:-3px 0 0 var(--ember)}.chapters[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{padding-top:1px}.steps[data-astro-cid-kpaidhwy]{border-top:1px solid var(--line);margin:20px 0 0;padding:0;list-style:none}.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{border-bottom:1px solid var(--line);grid-template-columns:4.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 16px;padding:12px 0;display:grid}.step[data-astro-cid-kpaidhwy]{flex-wrap:wrap;align-items:baseline;gap:4px 14px;display:flex}.step[data-astro-cid-kpaidhwy] code[data-astro-cid-kpaidhwy]{color:var(--code)}.links[data-astro-cid-kpaidhwy]{gap:14px;font-size:.95rem;display:flex}.transcript[data-astro-cid-kpaidhwy] h3[data-astro-cid-kpaidhwy]{margin:36px 0 12px;font-size:1.15rem}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy]{color:var(--prose);margin:0 0 16px}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{margin-right:6px}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr 1fr;gap:24px;margin-top:72px;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{background:var(--surface);border:1px solid var(--line);color:var(--text);gap:4px;padding:18px 20px;text-decoration:none;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{border-color:var(--ember)}.next[data-astro-cid-kpaidhwy]{text-align:right}@media (width<=900px){.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr);gap:40px}aside[data-astro-cid-kpaidhwy]{grid-row:2;max-height:none;position:static}main[data-astro-cid-kpaidhwy]{display:contents}main[data-astro-cid-kpaidhwy]>.player{grid-row:1}}@media (width<=600px){.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{grid-template-columns:4em minmax(0,1fr)}.links[data-astro-cid-kpaidhwy]{grid-column:2}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr}}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><p class="kicker"><a href="/episodes/">Episodes</a><span>Episode 18</span><span>23 min</span><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU">Watch on YouTube</a></p><h1>Graph database in a browser</h1><p class="about">smollerGraph&#39;s library compiled to WebAssembly with Emscripten, unchanged, so the explorer runs in a browser tab on a graph it builds from Wikidata&#39;s facts as the page opens, published with the API docs on GitHub Pages.</p></header><div class="wrap layout" data-astro-cid-kpaidhwy><main data-astro-cid-kpaidhwy><div class="player" data-player="qf1DuXS2LRU" data-title="Graph database in a browser | Building smollerGraph" data-astro-cid-g2mknjow><div class="screen" data-astro-cid-g2mknjow><div class="frame" data-astro-cid-g2mknjow><button type="button" class="start" aria-label="Play Graph database in a browser | Building smollerGraph" data-astro-cid-g2mknjow><img src="/thumbs/ep018-in-a-browser.9de338fb9e.webp" class="astro-g2mknjow" alt="" width="1280" height="720" data-astro-cid-g2mknjow><svg class="play" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="22" height="16" fill="currentColor"></rect><path d="M8 4h2v8h-2zM10 5h2v6h-2zM12 6h2v4h-2zM14 7h2v2h-2z" fill="var(--on-ember)"></path></svg></button></div><button type="button" class="close" aria-label="Close the mini player" data-astro-cid-g2mknjow><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></div></div><script type="module">var e=`https://www.youtube-nocookie.com`,t=document.querySelector(`[data-player]`),n=t?.querySelector(`.screen`),r=t?.querySelector(`.frame`);if(t&&n&&r){let i=document.querySelector(`[data-mini-slot]`),a=(t,n,r=[])=>t.contentWindow?.postMessage(JSON.stringify({event:`command`,func:n,args:r}),e),o=!0,s=!1,c=!1,l=``,u=()=>{if(!s)return;let e=i?.getClientRects().length?i.getBoundingClientRect():null,t=e?`${e.left},${e.top},${e.width},${e.height}`:`corner`;t!==l&&(l=t,n.classList.toggle(`corner`,!e),e?Object.assign(n.style,{left:`${e.left}px`,top:`${e.top}px`,width:`${e.width}px`,height:`${e.height}px`}):n.removeAttribute(`style`)),requestAnimationFrame(u)},d=e=>{s=e,l=``,document.documentElement.classList.toggle(`mini-docked`,e),t.classList.toggle(`away`,e),n.classList.toggle(`docked`,e),e?requestAnimationFrame(u):(n.classList.remove(`corner`),n.removeAttribute(`style`))},f=()=>{let e=!o&&!c;e!==s&&d(e)},p=n=>{let i=r.querySelector(`iframe`);if(i){a(i,`seekTo`,[n,!0]),a(i,`playVideo`);return}let o=document.createElement(`iframe`),s=new URLSearchParams({autoplay:`1`,enablejsapi:`1`,rel:`0`,start:String(Math.floor(n))});o.src=`${e}/embed/${t.dataset.player}?${s}`,o.title=t.dataset.title??``,o.allow=`autoplay; encrypted-media; picture-in-picture; fullscreen`,o.allowFullscreen=!0,r.replaceChildren(o)};t.dataset.follow!==`no`&&new IntersectionObserver(([e])=>{o=e.intersectionRatio>=.5||e.boundingClientRect.top>0,o&&(c=!1),f()},{threshold:[0,.5,1]}).observe(t),t.querySelector(`.start`)?.addEventListener(`click`,()=>p(0)),n.querySelector(`.close`)?.addEventListener(`click`,()=>{let e=r.querySelector(`iframe`);e&&a(e,`pauseVideo`),c=!0,f()}),document.addEventListener(`click`,e=>{let t=e.target.closest(`a[data-seek]`);!t||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),c=!1,p(Number(t.dataset.seek)),f())})}</script><p class="description" data-astro-cid-kpaidhwy>smollerGraph runs in a web browser. Emscripten compiles the library to WebAssembly as it is, as it starts no threads, maps no memory, opens no sockets and keeps its records in fields of fixed widths, and its newer Clang finds five initializers to tidy up. A small C++ file gives JavaScript the questions sg serve answers, as JSON, and the explorer&#39;s page asks the graph in the page, which it builds from the Wikidata facts each time it opens. CI builds it in Emscripten&#39;s Docker image and publishes it with the API docs, so anyone can try queries, records and similar nodes without installing anything.</p><p class="topics muted" data-astro-cid-kpaidhwy>Topics: <a href="/episodes/?topic=visualization" data-astro-cid-kpaidhwy>Visualization</a>, <a href="/episodes/?topic=tooling-and-deployment" data-astro-cid-kpaidhwy>Tooling and deployment</a></p><section aria-labelledby="code" data-astro-cid-kpaidhwy><h2 class="section-title" id="code" data-astro-cid-kpaidhwy>The code</h2><p class="muted" data-astro-cid-kpaidhwy>Each step on screen is a tag in <a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-kpaidhwy>the database&#39;s repository</a>. The code at the end of the episode is <a href="https://github.com/smollerGraph/smollerGraph/tree/ep018/end" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep018/end</code></a>.</p><ol class="steps" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=195s" data-seek="195" data-astro-cid-kpaidhwy>3:15</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep018/step-1</code><span class="muted" data-astro-cid-kpaidhwy>WebAssembly</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep018/step-1" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep017/end...ep018/step-1" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=643s" data-seek="643" data-astro-cid-kpaidhwy>10:43</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep018/step-2</code><span class="muted" data-astro-cid-kpaidhwy>A newer compiler</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep018/step-2" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep018/step-1...ep018/step-2" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=735s" data-seek="735" data-astro-cid-kpaidhwy>12:15</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep018/step-3</code><span class="muted" data-astro-cid-kpaidhwy>In the page</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep018/step-3" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep018/step-2...ep018/step-3" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=954s" data-seek="954" data-astro-cid-kpaidhwy>15:54</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep018/step-4</code><span class="muted" data-astro-cid-kpaidhwy>Where it ran</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep018/step-4" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep018/step-3...ep018/step-4" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1040s" data-seek="1040" data-astro-cid-kpaidhwy>17:20</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep018/step-5</code><span class="muted" data-astro-cid-kpaidhwy>On GitHub Pages</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep018/step-5" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep018/step-4...ep018/step-5" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1201s" data-seek="1201" data-astro-cid-kpaidhwy>20:01</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep018/step-6</code><span class="muted" data-astro-cid-kpaidhwy>A decision record</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep018/step-6" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep018/step-5...ep018/step-6" data-astro-cid-kpaidhwy>Changes</a></span></li></ol></section><section aria-labelledby="transcript" data-astro-cid-kpaidhwy><div class="transcript" data-astro-cid-kpaidhwy><h2 class="section-title" id="transcript" data-astro-cid-kpaidhwy>Transcript</h2><h3 data-astro-cid-kpaidhwy>Intro</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU" data-seek="0" data-astro-cid-kpaidhwy>0:00</a> Hi, and welcome to episode eighteen, where we&#39;re going to build smollerGraph for a web browser, so that anyone can open a page and run queries on our graph, without installing a thing. Here&#39;s a look at where we&#39;ll be by the end of it.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=14s" data-seek="14" data-astro-cid-kpaidhwy>0:14</a> By the end, the explorer we&#39;ve been building since episode four runs in a browser tab, without a server behind it. The status line says this query ran in the browser, as the whole database is in the page, compiled to WebAssembly. It built its graph of mammals and birds from Wikidata&#39;s facts as the page opened, and the table has this query&#39;s rows from it, the dog family. The plan comes from our own planner, in the page too, and the canvas draws the answer. The search still finds a node by its name, the inspector still shows the red fox&#39;s record, with the bytes it&#39;s kept as, and Similar still draws the foxes whose embeddings are most like it.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=53s" data-seek="53" data-astro-cid-kpaidhwy>0:53</a> There&#39;s a website for the series, if you&#39;d like the background on the project. The code is on GitHub, with a tag for each step of each episode, so you can check out any point in a video. And each episode has a page of its own, with its chapters and the code it changed.</p><h3 data-astro-cid-kpaidhwy>Last time</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=68s" data-seek="68" data-astro-cid-kpaidhwy>1:08</a> Last time, we wrote down why smollerGraph is built the way it is. Twenty-two decision records went into the docs, one for each choice that would be costly to undo, with what forced it, what we picked, what else we weighed and what it costs. An accepted record isn&#39;t rewritten, and two of them have been superseded by later ones. To try the explorer, though, you still have to clone the repository, build it, load the facts and start sg serve, or run Docker Compose. Today it goes on a web page that anyone can open.</p><h3 data-astro-cid-kpaidhwy>Today</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=101s" data-seek="101" data-astro-cid-kpaidhwy>1:41</a> Here&#39;s the plan for today, in three steps. Emscripten, a compiler for C and C++ that targets the browser, is going to build our library as WebAssembly, the binary format browsers run next to JavaScript, along with a small file of ours that lets JavaScript call into it. The explorer&#39;s page is going to ask that graph its questions, in the page, where so far it&#39;s asked sg serve, over HTTP. And CI is going to publish it on GitHub Pages, next to the API docs, as a few static files, so there&#39;s no server to keep running.</p><h3 data-astro-cid-kpaidhwy>Will it compile?</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=135s" data-seek="135" data-astro-cid-kpaidhwy>2:15</a> Before writing anything, I went through what a page can&#39;t do that a program on a computer can, to see what would get in our way. Threads in WebAssembly need a page served with headers that GitHub Pages doesn&#39;t send, and our library starts no threads of its own. It doesn&#39;t map files into memory either, as the pages go through the buffer pool we wrote in episode five. The sockets are all in sg serve&#39;s HTTP server, which the browser build can leave out. Files are plain opens, reads and writes, which Emscripten gives us from a file system it keeps in memory, so the graph&#39;s files are there while the page is open and gone when it closes. And WebAssembly&#39;s pointers are thirty-two bits, where the Mac&#39;s are sixty-four, which would change any record that held a pointer or a size t. Ours are fixed-width numbers and characters, and a static assert checks each record&#39;s size, so a node&#39;s record is sixty-four bytes in both, or the build fails. So my guess was that it compiles as it is, and it did, with a few warnings we&#39;ll come to.</p><h3 data-astro-cid-kpaidhwy>WebAssembly</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=196s" data-seek="196" data-astro-cid-kpaidhwy>3:16</a> In the CMake file, after the library, a new block runs when EMSCRIPTEN is set, which it is when CMake runs through emcmake, Emscripten&#39;s wrapper that hands CMake its compiler. The comment over it says what&#39;s in it: the library as WebAssembly, and the page&#39;s way into it, sg dot js, with the Wikidata facts it builds its graph from. A browser runs no server, and our tests are GoogleTest&#39;s, so neither is built here, and the module gets a test of its own, run in Node, as a page would load it. Inside the block, sg web is an executable made from a single new file, web, which we&#39;re going to write next, and its output name is sg, so the build writes sg dot js and sg dot wasm. It links the library, as sg and the tests do, without a line of it changed. Its link options start with dash l embind, which links embind, Emscripten&#39;s way of calling C++ functions from JavaScript by name. Modularize wraps the output in a function that loads the module when the page calls it, and export ES6 makes that a JavaScript module, which a page can import. Allow memory growth lets the module&#39;s memory grow past what it starts with, as the embeddings alone take over twenty megabytes. Preload file packs the Wikidata facts into a file called sg dot data, which Emscripten unpacks into its file system, at slash wikidata dot txt, before our code runs. SHELL in front makes CMake pass the flag and its path as two arguments, the way a shell would split them. Then a test, called web, which runs a JavaScript file in Node, given the module&#39;s path by a generator expression. Return ends the CMake file there, so the browser build skips sg, with its HTTP server, and the GoogleTest tests, as the comment said. The new file, web, is the page&#39;s way into the library. Its first include is embind&#39;s header file, and the comment at the top of the file says how it works: the graph runs in the page, as WebAssembly, and answers the explorer&#39;s questions as sg serve answers them over HTTP. Its files live in Emscripten&#39;s file system, in memory, so the graph is built from the facts each time the page opens, and it&#39;s gone when the page closes. Then chrono, the standard library&#39;s header for time, to time the build, fstream to read the facts file, string and vector. From Abseil come status, status or and string concatenation, which the rest of the code uses for errors and for building strings. Then four headers of our own. The API&#39;s header is where sg serve&#39;s answers are written as JSON, the embeddings&#39; header has FastRP, the facts&#39; header loads facts, and the graph&#39;s header has the graph. Inside our namespace, the functions go in an unnamed namespace, so nothing outside this file can call them by mistake. The graph function returns the page&#39;s one graph, made the first time it&#39;s called, behind a pointer that nothing deletes. Google&#39;s style guide doesn&#39;t allow a static object with a destructor, even one inside a function, and the comment over it says why we don&#39;t need one: the page just closes. The answer function takes a status or, which holds either a JSON string or an error, and turns it into what sg serve sends: the JSON, or the error&#39;s message as JSON, as its comment says. The build function is new, and it takes three strings: the graph&#39;s folder, the facts file, and the relationship type for the embeddings. From JavaScript, they&#39;re plain JavaScript strings, which embind turns into standard strings on the way in, and the string we return goes back to JavaScript as one of its own. It starts a clock, gets the graph, and opens it in the folder it&#39;s given. The if starts with a declaration, the status, so the status lives inside the if and nowhere else, and when it isn&#39;t OK, build answers with its message, as JSON. Then it opens the facts file with an input file stream, and loads the facts with the function sg load uses. FastRP gives each node an embedding, with sg embed&#39;s seed of forty-two, and a loop stores each one in the graph. Flush writes the changed pages out of the buffer pool, into the files in memory. It answers with string concatenation, as JSON: the counts of nodes and relationships, and how long it all took, in milliseconds. Its comment sums it up, in that order, from the folder and the facts to the size of the graph and the milliseconds, so a reader knows what comes back without following the code. The names function is a single line, calling names JSON, the function sg serve&#39;s handler calls, so the page and the server can&#39;t disagree. Query goes through answer, as a query can fail to parse, and so do node and similar, which fail for an id the graph doesn&#39;t have. Names can&#39;t fail, so its JSON comes back as it is. Then the two namespaces close, the unnamed one and ours, smollergraph. Last, EMSCRIPTEN BINDINGS gives each of the five a name that JavaScript can call it by, as a function on the module. The block runs as the module starts, before the page calls anything, and registers each function with its argument types. So a call from JavaScript with the wrong number of arguments throws an error in the page, without reaching our code. The module gets a test of its own, written in JavaScript, as Node can load what a page loads. It imports assert, Node&#39;s module of checks that throw when they fail. The comment at the top says what the test is, the module loaded in Node as a page loads it. It also says where the loader reads sg dot data from: the folder it runs in, which for ctest is the build folder. Then pathToFileURL, as the module&#39;s path comes in as an argument, and import wants a URL. It imports the module, and load, its default export, starts it. Build makes the graph, and the first check is that there are over twenty thousand nodes, so the facts came along in sg dot data. Then a query for the red fox&#39;s genus, whose row has to be Vulpes, which tries the parser, the planner and the records in one go. The names that start with &quot;Red f&quot; have to be the red forest duiker and the red fox, from the name index. Then the genus&#39;s record has to be named Vulpes, and Similar has to find ten nodes like it, from the embeddings that build made. A query it can&#39;t parse has to come back as an error, with the parser&#39;s message about the missing bracket, the way sg serve sends one, and the comment over it says so. The last line prints how big the graph is, and how long it took to build, which we&#39;re going to read in a moment. And the build web folder goes in the git ignore file, next to build.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=591s" data-seek="591" data-astro-cid-kpaidhwy>9:51</a> Emcmake runs CMake for us, with Emscripten&#39;s toolchain file, which tells it to use em c c and em plus plus in place of the Mac&#39;s compilers. Then Ninja builds it all, Abseil first, compiled to WebAssembly from its source, then our library and the new file, web. There&#39;s no error, but there are warnings, and grep keeps the ones about our own files. Abseil prints a few dozen of its own, about version macros Emscripten has renamed, which are Abseil&#39;s to fix. Ours are five designated initializers, in query and plan, that leave a field out. Emscripten&#39;s Clang is newer than the Mac&#39;s, and it warns about those with dash W extra, where the Mac&#39;s doesn&#39;t. And the lib folder has GoogleTest&#39;s libraries, built for WebAssembly, which nothing in this build uses.</p><h3 data-astro-cid-kpaidhwy>A newer compiler</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=643s" data-seek="643" data-astro-cid-kpaidhwy>10:43</a> A field we leave out of a designated initializer gets its empty value, as C++20 says, and each of these wanted it empty. So nothing was wrong, though I&#39;d still fix them, as a build that prints five warnings each time teaches us to skim past them, and then a new one gets missed. In query, both sides of the search for a cheapest path start with an empty queue, which they now say. In plan, a returned path&#39;s column has no key, a returned property&#39;s column has no function, and a property&#39;s cell has no path, and each initializer names its empty field. In the CMake file, GoogleTest&#39;s fetch content gets exclude from all, as Abseil&#39;s has, so a build compiles it for a target that needs it, the tests, and not for the browser.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=687s" data-seek="687" data-astro-cid-kpaidhwy>11:27</a> Built again from scratch, grep finds no warnings about our files, so the count is zero. And the lib folder is empty this time, so GoogleTest stayed out of it. The build wrote three files, and sg dot wasm is the whole database, about three hundred kilobytes, sg dot js is the JavaScript that loads it, and sg dot data holds the facts, about three megabytes. Ctest runs the test in Node, and it passes. Run on its own, from the build folder, it prints what it built: about twenty-two thousand nodes and as many relationships, with their embeddings, in about a fifth of a second. I&#39;d expected WebAssembly to be a lot slower at it, and it&#39;s about as fast as the program on this Mac, which takes about a fifth of a second too.</p><h3 data-astro-cid-kpaidhwy>In the page</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=736s" data-seek="736" data-astro-cid-kpaidhwy>12:16</a> Now the page, and in the CMake file, the module&#39;s files go to a folder of their own, explorer, inside the build folder, through runtime output directory. Then the page&#39;s files, a new module called api among them, each with the UI folder&#39;s path in front, and the comment over them says the benchmark&#39;s page stays out, as it needs sg serve. After the module is built, a command copies them into the explorer folder, so that folder is the whole explorer, which any static file server can serve. The test needs a working directory now, as Emscripten&#39;s loader looks for sg dot data in the folder it runs in, which was the build folder. The module has moved, so the test runs in the module&#39;s folder, and the comment says why. The api module is where the page asks the graph its questions, and its comment at the top says it&#39;s either sg serve, over HTTP, or the graph running in the page, and both answer with one kind of JSON. A get function fetches a URL and reads its JSON. An object called over HTTP has the four questions, each one fetching the URL the page used to fetch. Query and names put their text in the URL&#39;s query string, and node and similar put the node&#39;s id in the path, as sg serve&#39;s routes expect. The in-page function tries to import sg dot js from beside the page. In the browser build it&#39;s there, and under sg serve it isn&#39;t, so the import fails, and the function returns null, as the comment over it explains. When it&#39;s there, the module loads, and build makes the graph from the facts, along the parent taxon relationships, as sg embed does in Docker Compose. It returns the four questions too, each parsing what the module answers. Last, api is whichever of the two we&#39;ve got. The await is at the top level of the module, which modules allow and plain scripts don&#39;t, so whatever imports api waits for the graph. In app, the comment at the top changes first. The query is run by sg serve or by the graph in the page, through the api module, with its answer drawn as a graph, and shown as a table and as a plan. Then the import of api, next to the import of the view. Importing it means none of app&#39;s code runs until the graph is built, as we saw a moment ago. Run used to build a fetch for the query, and read its JSON. Now it asks api dot query, once for the answer and, unless the query is an explain already, once more for its plan, and waits for both at once. The comment over run says why there are two: the plan tab always has the plan of the query that&#39;s shown. The search asks api dot names for the names that start with what&#39;s been typed, whenever there&#39;s something in the box. Expanding a node asks api dot node for its record, to draw its neighbours. Similar asks api dot similar for the nodes most like the one selected, and the inspector asks api dot node for the record it shows. The rest of the page stays as it was, as both ways answer with the JSON it already reads. The test lost its comment about where sg dot data is read, which moved into the CMake file.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=927s" data-seek="927" data-astro-cid-kpaidhwy>15:27</a> To try it, we build with emcmake and serve the explorer folder with a plain static file server, such as Python&#39;s. The page opens on its first query, the species of the dog family and their genera, drawn on the canvas, without a server to ask. The status line is wrong, though, as it still says the query ran on the server, and in this page there isn&#39;t one. I wrote that line in episode ten, when the graph was on the server and nowhere else.</p><h3 data-astro-cid-kpaidhwy>Where it ran</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=954s" data-seek="954" data-astro-cid-kpaidhwy>15:54</a> So the api module says where its graph is. Each of the two objects gets a field called where, on the server for HTTP, and in the browser for the graph in the page, and the comment at the top says what it&#39;s for. In app, the status line ends with api dot where, in place of the words on the server, and the comment over the summary says where the graph is, on the server or in the browser. When I rebuilt and reloaded the page, though, it still said on the server. The explorer folder still had the old copy of app, as the command that copies the page&#39;s files runs after the module is linked, and changing app doesn&#39;t link anything again. So the copy after the build goes, and in its place, configure file copies each of the page&#39;s files at configure time. CMake keeps a note of them, so changing one runs the configure step again, and copies it again. The comment says why it&#39;s this way: a step after the build runs when sg dot wasm is linked again, and at no other time.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1015s" data-seek="1015" data-astro-cid-kpaidhwy>16:55</a> Rebuilt, the status line says the query ran in the browser, in about half a millisecond. It read no pages from the graph&#39;s files, as building the graph left them all in the buffer pool, in the page&#39;s memory. The plan tab shows the plan the page&#39;s own planner made, the operators from episode seven, and the table has the rows, a species, its genus and the family, for each of the thirty-nine.</p><h3 data-astro-cid-kpaidhwy>On GitHub Pages</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1040s" data-seek="1040" data-astro-cid-kpaidhwy>17:20</a> To publish it, CI has to build it, so the Dockerfile builds it first. The new stage, explorer, starts from Emscripten&#39;s own image, at seven point oh point oh, the version on this Mac. Its comment says what it is: the explorer as it runs in a browser, the library built as WebAssembly in Emscripten&#39;s image, beside the page&#39;s files, with the module&#39;s test run in Node. It installs Ninja from Ubuntu&#39;s packages, which the image doesn&#39;t have, and clears apt&#39;s lists, as our other stages do. Then it copies the source in, configures it with emcmake, builds it, and runs ctest, so the module&#39;s test runs in the Node that comes with the image. Then the docs stage, which holds the pages CI publishes, copies the explorer folder in too, at slash explorer, and the comment over it says so: the docs and the explorer, for GitHub Pages to serve. The Docker ignore file gets the build web folder, so a build doesn&#39;t send the Mac&#39;s WebAssembly along with the source. In the CI workflow, the step that builds the docs is now called build the API docs and the explorer. The comment over it says the docs, with the explorer, go up from the public repository, where each episode arrives once it&#39;s out, and the private one, which spends Actions minutes, doesn&#39;t build them. Further down, the comment over the job that deploys them gives the explorer&#39;s address, at slash explorer, next to the docs. The README gets a section of its own, in a browser, after the one on the UI. It says the UI runs in a browser too, without a server, and that built with Emscripten, which Homebrew installs, the library is WebAssembly. The page builds the graph of mammals and birds, with their embeddings, from the Wikidata facts each time it opens, in its own memory. Then the four commands: emcmake to configure the build web folder, the build, ctest for the module&#39;s test, and Python&#39;s file server on the explorer folder, on port eighty-four seventy-five, one past sg serve&#39;s. Then the address to open, and where CI publishes it, at nenuadrian dot github dot io, slash smollerGraph, slash explorer. And further down, the Docker section says the docs stage writes the explorer too, in a folder of its own.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1172s" data-seek="1172" data-astro-cid-kpaidhwy>19:32</a> Docker builds the stages the docs need, and their images and package installs come from its cache, from the builds before. So what runs is Doxygen, as in episode sixteen, and the explorer&#39;s build in Emscripten&#39;s image, side by side, in about fourteen seconds. The module&#39;s test ran inside the explorer stage, and a failure would have stopped the build there. And the site folder has the explorer, the page&#39;s five files, and the three that the build made.</p><h3 data-astro-cid-kpaidhwy>A decision record</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1201s" data-seek="1201" data-astro-cid-kpaidhwy>20:01</a> Choosing to run the explorer in a browser is the kind of choice the records are for, so it gets record twenty-three. The context is what it took to try the explorer until today, and why the library compiles as it is, without threads, mapped memory or sockets, with records of fixed widths. The decision names the files, the web file, the api module and the explorer stage, and that the page builds its graph each time it opens and keeps nothing. There are three alternatives, and the first is a server for everyone, behind Caddy, like episode eight&#39;s, which is a machine to pay for and keep up, for a graph nobody can change. Shipping the graph&#39;s folder is about twenty-nine megabytes to download, where the facts are three. And keeping the graph between visits, in the browser&#39;s IndexedDB, wasn&#39;t weighed, as our Cypher can&#39;t change a graph, so there&#39;s nothing to keep, and the record says so. The costs are that the page builds the graph each time, before its first answer, and that it&#39;s the one graph, Wikidata&#39;s, so a graph of your own still needs sg. And the index lists it, so the next record is number twenty-four.</p><h3 data-astro-cid-kpaidhwy>What&#39;s missing</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1269s" data-seek="1269" data-astro-cid-kpaidhwy>21:09</a> Here&#39;s where the page stops, for now. It has one graph, built from the facts it was shipped with, where a page could just as well load a facts file you pick from your own disk. Nothing is kept between visits, which is fine while a query can&#39;t change the graph, and would need IndexedDB, the browser&#39;s own database, once it can. And it runs on the page&#39;s main thread, so a slow query holds up the page while it runs. A web worker would move it off the page&#39;s thread, without any headers. Splitting a query over several threads would need the page served with two headers, for what&#39;s called cross-origin isolation, which GitHub Pages doesn&#39;t let us set.</p><h3 data-astro-cid-kpaidhwy>Wrap-up</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1307s" data-seek="1307" data-astro-cid-kpaidhwy>21:47</a> So, the explorer runs in a browser now. Emscripten compiled the library to WebAssembly, along with a small file that gives JavaScript the questions sg serve answers, and the page asks whichever graph it has, the one in the page or the server. CI builds it in Emscripten&#39;s image and publishes it with the API docs. What I like most is that the library compiled as it was, and all it needed were five initializers that a newer compiler warned about. That comes down to choices made in episodes one, two and five: an embedded library, records of fixed widths, and a buffer pool of our own.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1343s" data-seek="1343" data-astro-cid-kpaidhwy>22:23</a> I&#39;d love to hear what you&#39;d try first on the page, and whether you&#39;ve taken C++ of your own to a browser, and how it went. Let me know in the comments, and if you&#39;d like to follow along, subscribe to the channel. I hope you find this useful, and thanks for watching.</p></div></section></main><aside aria-labelledby="chapters" data-astro-cid-kpaidhwy><div class="mini-slot" data-mini-slot data-astro-cid-kpaidhwy></div><h2 class="section-title" id="chapters" data-astro-cid-kpaidhwy>Chapters</h2><ol class="chapters" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU" data-seek="0" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:00</span><span data-astro-cid-kpaidhwy>Intro</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=68s" data-seek="68" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:08</span><span data-astro-cid-kpaidhwy>Last time</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=100s" data-seek="100" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:40</span><span data-astro-cid-kpaidhwy>Today</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=135s" data-seek="135" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>2:15</span><span data-astro-cid-kpaidhwy>Will it compile?</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=195s" data-seek="195" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>3:15</span><span data-astro-cid-kpaidhwy>WebAssembly</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=643s" data-seek="643" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>10:43</span><span data-astro-cid-kpaidhwy>A newer compiler</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=735s" data-seek="735" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>12:15</span><span data-astro-cid-kpaidhwy>In the page</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=954s" data-seek="954" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>15:54</span><span data-astro-cid-kpaidhwy>Where it ran</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1040s" data-seek="1040" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>17:20</span><span data-astro-cid-kpaidhwy>On GitHub Pages</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1201s" data-seek="1201" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>20:01</span><span data-astro-cid-kpaidhwy>A decision record</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1268s" data-seek="1268" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>21:08</span><span data-astro-cid-kpaidhwy>What&#39;s missing</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=qf1DuXS2LRU&amp;t=1306s" data-seek="1306" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>21:46</span><span data-astro-cid-kpaidhwy>Wrap-up</span></a></li></ol></aside></div><nav class="wrap pager" aria-label="Episodes" data-astro-cid-kpaidhwy><a class="prev" href="/ep017-decision-records/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>← Episode 17</span><span data-astro-cid-kpaidhwy>Architecture decision records for our graph database</span></a><a class="next" href="/ep019-attack-paths/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>Episode 19 →</span><span data-astro-cid-kpaidhwy>Active Directory attack paths in a graph database</span></a></nav><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html>

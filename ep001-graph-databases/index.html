@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How graph databases like Neo4j and Kùzu work | smollerGraph</title><meta name="description" content="Before we build one in C++, why graphs, where the series is heading, and how Neo4j and Kùzu store a graph and run a query."><link rel="canonical" href="https://smollergraph.github.io/ep001-graph-databases/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="video.episode"><meta property="og:title" content="How graph databases like Neo4j and Kùzu work"><meta property="og:description" content="Before we build one in C++, why graphs, where the series is heading, and how Neo4j and Kùzu store a graph and run a query."><meta property="og:url" content="https://smollergraph.github.io/ep001-graph-databases/"><meta property="og:locale" content="en_GB"><meta property="og:image" content="https://smollergraph.github.io/thumbs/ep001-graph-databases.3c2d92ba2a.jpg"><meta property="og:image:alt" content="How graph databases like Neo4j and Kùzu work | Building smollerGraph #1"><meta name="twitter:card" content="summary_large_image"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"How graph databases like Neo4j and Kùzu work | Building smollerGraph #1","description":"We start a series that builds smollerGraph, a small graph database, from scratch in C++, heading towards a knowledge graph that mvGPT can ask for facts. Before writing any code, we look at the property graph model, why following relationships beats joining tables for queries that walk many hops, and Cypher, on a small graph about animals. Then we run a food chain query on Neo4j and Kùzu, compare how each of them keeps its graph, and write a first graph in C++, kept in memory, with a walk down the food chain and GoogleTest tests.","thumbnailUrl":["https://smollergraph.github.io/thumbs/ep001-graph-databases.3c2d92ba2a.jpg"],"uploadDate":"2026-10-21","duration":"PT0H32M50S","embedUrl":"https://www.youtube.com/embed/DFNrCJRnUac","url":"https://www.youtube.com/watch?v=DFNrCJRnUac","hasPart":[{"@type":"Clip","name":"Intro","startOffset":0,"endOffset":96,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac"},{"@type":"Clip","name":"Why graphs","startOffset":96,"endOffset":182,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=96s"},{"@type":"Clip","name":"Towards a knowledge graph","startOffset":182,"endOffset":234,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=182s"},{"@type":"Clip","name":"What a graph database is","startOffset":234,"endOffset":308,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=234s"},{"@type":"Clip","name":"Cypher","startOffset":308,"endOffset":350,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=308s"},{"@type":"Clip","name":"Neo4j","startOffset":350,"endOffset":455,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=350s"},{"@type":"Clip","name":"Kùzu","startOffset":455,"endOffset":563,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=455s"},{"@type":"Clip","name":"Side by side","startOffset":563,"endOffset":600,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=563s"},{"@type":"Clip","name":"Where to go deeper","startOffset":600,"endOffset":642,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=600s"},{"@type":"Clip","name":"What smollerGraph could be","startOffset":642,"endOffset":692,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=642s"},{"@type":"Clip","name":"The plan","startOffset":692,"endOffset":744,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=692s"},{"@type":"Clip","name":"A throwaway graph in C++","startOffset":744,"endOffset":901,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=744s"},{"@type":"Clip","name":"Nodes and relationships","startOffset":901,"endOffset":1219,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=901s"},{"@type":"Clip","name":"Facts from a file","startOffset":1219,"endOffset":1499,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=1219s"},{"@type":"Clip","name":"Walking the graph","startOffset":1499,"endOffset":1697,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=1499s"},{"@type":"Clip","name":"Tests","startOffset":1697,"endOffset":1906,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=1697s"},{"@type":"Clip","name":"Wrap-up","startOffset":1906,"endOffset":1970,"url":"https://www.youtube.com/watch?v=DFNrCJRnUac&t=1906s"}]}</script><meta property="video:release_date" content="2026-10-21"><meta property="video:duration" content="1971"><meta property="video:tag" content="graph database"><meta property="video:tag" content="knowledge graph"><meta property="video:tag" content="neo4j"><meta property="video:tag" content="kuzu"><meta property="video:tag" content="kùzu"><meta property="video:tag" content="cypher"><meta property="video:tag" content="gql"><meta property="video:tag" content="property graph"><meta property="video:tag" content="database internals"><meta property="video:tag" content="index-free adjacency"><meta property="video:tag" content="csr"><meta property="video:tag" content="embedded database"><meta property="video:tag" content="bloodhound"><meta property="video:tag" content="cybersecurity"><meta property="video:tag" content="ldbc"><meta property="video:tag" content="c++"><meta property="video:tag" content="from scratch"><meta property="video:tag" content="smollergraph"><meta property="video:tag" content="mvgpt"><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.player[data-astro-cid-g2mknjow]{aspect-ratio:16/9;border:1px solid var(--line);box-shadow:8px 8px 0 var(--surface-2);background:#000;position:relative}.player[data-astro-cid-g2mknjow].away:after{content:"In the mini player";font:.85rem var(--font-mono);color:var(--faint);place-items:center;display:grid;position:absolute;inset:0}.screen[data-astro-cid-g2mknjow],.frame[data-astro-cid-g2mknjow]{width:100%;height:100%}.frame[data-astro-cid-g2mknjow]{overflow:hidden}.frame[data-astro-cid-g2mknjow] iframe,.start[data-astro-cid-g2mknjow],.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{border:0;width:100%;height:100%;display:block}.start[data-astro-cid-g2mknjow]{cursor:pointer;background:0 0;padding:0;position:relative}.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{object-fit:cover}.screen[data-astro-cid-g2mknjow].docked{z-index:9;position:fixed}.docked[data-astro-cid-g2mknjow] .frame[data-astro-cid-g2mknjow]{border:1px solid var(--line);box-shadow:6px 6px 0 var(--shadow);background:#000}.screen[data-astro-cid-g2mknjow].corner{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));aspect-ratio:16/9;width:min(58vw,340px);height:auto}.close[data-astro-cid-g2mknjow]{border:1px solid var(--line);background:var(--surface-2);width:26px;height:26px;color:var(--muted);cursor:pointer;padding:0;display:none;position:absolute;top:-12px;right:-12px}.close[data-astro-cid-g2mknjow]:hover{color:var(--ember-2);border-color:var(--ember)}.close[data-astro-cid-g2mknjow] svg{fill:currentColor;width:12px;height:12px;margin:auto;display:block}.docked[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{display:block}.corner[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{right:-6px}.docked[data-astro-cid-g2mknjow] .start[data-astro-cid-g2mknjow] .play{width:55px;height:40px}.start[data-astro-cid-g2mknjow] .play{width:88px;height:64px;color:var(--ember);filter:drop-shadow(6px 6px 0 var(--shadow));transition:color .12s;position:absolute;top:50%;left:50%;translate:-50% -50%}.start[data-astro-cid-g2mknjow]:hover .play,.start[data-astro-cid-g2mknjow]:focus-visible .play{color:var(--ember-2)}.draft[data-astro-cid-g2mknjow]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;padding:24px;display:grid}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]{background:rgb(var(--bg-rgb) / .8);gap:12px;margin:0;padding:20px 28px;display:grid}.draft[data-astro-cid-g2mknjow] .display[data-astro-cid-g2mknjow]{font-size:clamp(2rem,6vw,4rem)}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]>span[data-astro-cid-g2mknjow]:last-child{color:var(--muted);font-family:var(--font-mono);font-size:.85rem}}
+@layer aphrodite{.draft-banner[data-astro-cid-kpaidhwy]{z-index:3;padding:8px var(--gutter);background:var(--ember-2);color:var(--on-ember);font:600 .85rem var(--font-mono);text-align:center;margin:0;position:fixed;inset:auto 0 0}.muted[data-astro-cid-kpaidhwy]{color:var(--muted)}.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:48px;margin-top:40px;display:grid}main[data-astro-cid-kpaidhwy]{min-width:0}main[data-astro-cid-kpaidhwy]>section[data-astro-cid-kpaidhwy]{margin-top:56px}.description[data-astro-cid-kpaidhwy]{margin:32px 0 0;font-size:1.05rem}.topics[data-astro-cid-kpaidhwy]{margin:16px 0 0}aside[data-astro-cid-kpaidhwy]{--top:calc(var(--bar-h,0px) + 24px);top:var(--top);max-height:calc(100vh - var(--top) - 24px);flex-direction:column;transition:top .2s,max-height .2s;display:flex;position:sticky}html:has(.bar.away:not(:focus-within)) aside[data-astro-cid-kpaidhwy]{--top:24px}@media (prefers-reduced-motion:reduce){aside[data-astro-cid-kpaidhwy]{transition:none}}.mini-slot[data-astro-cid-kpaidhwy]{aspect-ratio:16/9;flex-shrink:0;margin-bottom:32px;display:none}@media (width>=901px){html.mini-docked .mini-slot[data-astro-cid-kpaidhwy]{display:block}}.time[data-astro-cid-kpaidhwy]{font-family:var(--font-mono);color:var(--ember-2);font-variant-numeric:tabular-nums;font-size:.85rem;text-decoration:none}a[data-astro-cid-kpaidhwy].time:hover{text-decoration:underline}.chapters[data-astro-cid-kpaidhwy]{overscroll-behavior:contain;scrollbar-width:thin;border-left:3px solid var(--line);min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{color:var(--text);grid-template-columns:4.5em 1fr;gap:8px;padding:7px 12px;line-height:1.4;text-decoration:none;display:grid}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{background:var(--surface);box-shadow:-3px 0 0 var(--ember)}.chapters[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{padding-top:1px}.steps[data-astro-cid-kpaidhwy]{border-top:1px solid var(--line);margin:20px 0 0;padding:0;list-style:none}.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{border-bottom:1px solid var(--line);grid-template-columns:4.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 16px;padding:12px 0;display:grid}.step[data-astro-cid-kpaidhwy]{flex-wrap:wrap;align-items:baseline;gap:4px 14px;display:flex}.step[data-astro-cid-kpaidhwy] code[data-astro-cid-kpaidhwy]{color:var(--code)}.links[data-astro-cid-kpaidhwy]{gap:14px;font-size:.95rem;display:flex}.transcript[data-astro-cid-kpaidhwy] h3[data-astro-cid-kpaidhwy]{margin:36px 0 12px;font-size:1.15rem}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy]{color:var(--prose);margin:0 0 16px}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{margin-right:6px}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr 1fr;gap:24px;margin-top:72px;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{background:var(--surface);border:1px solid var(--line);color:var(--text);gap:4px;padding:18px 20px;text-decoration:none;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{border-color:var(--ember)}.next[data-astro-cid-kpaidhwy]{text-align:right}@media (width<=900px){.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr);gap:40px}aside[data-astro-cid-kpaidhwy]{grid-row:2;max-height:none;position:static}main[data-astro-cid-kpaidhwy]{display:contents}main[data-astro-cid-kpaidhwy]>.player{grid-row:1}}@media (width<=600px){.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{grid-template-columns:4em minmax(0,1fr)}.links[data-astro-cid-kpaidhwy]{grid-column:2}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr}}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><p class="kicker"><a href="/episodes/">Episodes</a><span>Episode 01</span><span>33 min</span><a href="https://www.youtube.com/watch?v=DFNrCJRnUac">Watch on YouTube</a></p><h1>How graph databases like Neo4j and Kùzu work</h1><p class="about">Before we build one in C++, why graphs, where the series is heading, and how Neo4j and Kùzu store a graph and run a query.</p></header><div class="wrap layout" data-astro-cid-kpaidhwy><main data-astro-cid-kpaidhwy><div class="player" data-player="DFNrCJRnUac" data-title="How graph databases like Neo4j and Kùzu work | Building smollerGraph #1" data-astro-cid-g2mknjow><div class="screen" data-astro-cid-g2mknjow><div class="frame" data-astro-cid-g2mknjow><button type="button" class="start" aria-label="Play How graph databases like Neo4j and Kùzu work | Building smollerGraph #1" data-astro-cid-g2mknjow><img src="/thumbs/ep001-graph-databases.3c2d92ba2a.webp" class="astro-g2mknjow" alt="" width="1280" height="720" data-astro-cid-g2mknjow><svg class="play" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="22" height="16" fill="currentColor"></rect><path d="M8 4h2v8h-2zM10 5h2v6h-2zM12 6h2v4h-2zM14 7h2v2h-2z" fill="var(--on-ember)"></path></svg></button></div><button type="button" class="close" aria-label="Close the mini player" data-astro-cid-g2mknjow><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></div></div><script type="module">var e=`https://www.youtube-nocookie.com`,t=document.querySelector(`[data-player]`),n=t?.querySelector(`.screen`),r=t?.querySelector(`.frame`);if(t&&n&&r){let i=document.querySelector(`[data-mini-slot]`),a=(t,n,r=[])=>t.contentWindow?.postMessage(JSON.stringify({event:`command`,func:n,args:r}),e),o=!0,s=!1,c=!1,l=``,u=()=>{if(!s)return;let e=i?.getClientRects().length?i.getBoundingClientRect():null,t=e?`${e.left},${e.top},${e.width},${e.height}`:`corner`;t!==l&&(l=t,n.classList.toggle(`corner`,!e),e?Object.assign(n.style,{left:`${e.left}px`,top:`${e.top}px`,width:`${e.width}px`,height:`${e.height}px`}):n.removeAttribute(`style`)),requestAnimationFrame(u)},d=e=>{s=e,l=``,document.documentElement.classList.toggle(`mini-docked`,e),t.classList.toggle(`away`,e),n.classList.toggle(`docked`,e),e?requestAnimationFrame(u):(n.classList.remove(`corner`),n.removeAttribute(`style`))},f=()=>{let e=!o&&!c;e!==s&&d(e)},p=n=>{let i=r.querySelector(`iframe`);if(i){a(i,`seekTo`,[n,!0]),a(i,`playVideo`);return}let o=document.createElement(`iframe`),s=new URLSearchParams({autoplay:`1`,enablejsapi:`1`,rel:`0`,start:String(Math.floor(n))});o.src=`${e}/embed/${t.dataset.player}?${s}`,o.title=t.dataset.title??``,o.allow=`autoplay; encrypted-media; picture-in-picture; fullscreen`,o.allowFullscreen=!0,r.replaceChildren(o)};t.dataset.follow!==`no`&&new IntersectionObserver(([e])=>{o=e.intersectionRatio>=.5||e.boundingClientRect.top>0,o&&(c=!1),f()},{threshold:[0,.5,1]}).observe(t),t.querySelector(`.start`)?.addEventListener(`click`,()=>p(0)),n.querySelector(`.close`)?.addEventListener(`click`,()=>{let e=r.querySelector(`iframe`);e&&a(e,`pauseVideo`),c=!0,f()}),document.addEventListener(`click`,e=>{let t=e.target.closest(`a[data-seek]`);!t||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),c=!1,p(Number(t.dataset.seek)),f())})}</script><p class="description" data-astro-cid-kpaidhwy>We start a series that builds smollerGraph, a small graph database, from scratch in C++, heading towards a knowledge graph that mvGPT can ask for facts. Before writing any code, we look at the property graph model, why following relationships beats joining tables for queries that walk many hops, and Cypher, on a small graph about animals. Then we run a food chain query on Neo4j and Kùzu, compare how each of them keeps its graph, and write a first graph in C++, kept in memory, with a walk down the food chain and GoogleTest tests.</p><p class="topics muted" data-astro-cid-kpaidhwy>Topics: <a href="/episodes/?topic=graph-databases" data-astro-cid-kpaidhwy>Graph databases</a></p><section aria-labelledby="code" data-astro-cid-kpaidhwy><h2 class="section-title" id="code" data-astro-cid-kpaidhwy>The code</h2><p class="muted" data-astro-cid-kpaidhwy>Each step on screen is a tag in <a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-kpaidhwy>the database&#39;s repository</a>. The code at the end of the episode is <a href="https://github.com/smollerGraph/smollerGraph/tree/ep001/end" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep001/end</code></a>.</p><ol class="steps" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=744s" data-seek="744" data-astro-cid-kpaidhwy>12:24</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep001/step-1</code><span class="muted" data-astro-cid-kpaidhwy>A throwaway graph in C++</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep001/step-1" data-astro-cid-kpaidhwy>Browse</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=901s" data-seek="901" data-astro-cid-kpaidhwy>15:01</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep001/step-2</code><span class="muted" data-astro-cid-kpaidhwy>Nodes and relationships</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep001/step-2" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep001/step-1...ep001/step-2" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1219s" data-seek="1219" data-astro-cid-kpaidhwy>20:19</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep001/step-3</code><span class="muted" data-astro-cid-kpaidhwy>Facts from a file</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep001/step-3" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep001/step-2...ep001/step-3" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1499s" data-seek="1499" data-astro-cid-kpaidhwy>24:59</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep001/step-4</code><span class="muted" data-astro-cid-kpaidhwy>Walking the graph</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep001/step-4" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep001/step-3...ep001/step-4" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1697s" data-seek="1697" data-astro-cid-kpaidhwy>28:17</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep001/step-5</code><span class="muted" data-astro-cid-kpaidhwy>Tests</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep001/step-5" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep001/step-4...ep001/step-5" data-astro-cid-kpaidhwy>Changes</a></span></li></ol></section><section aria-labelledby="transcript" data-astro-cid-kpaidhwy><div class="transcript" data-astro-cid-kpaidhwy><h2 class="section-title" id="transcript" data-astro-cid-kpaidhwy>Transcript</h2><h3 data-astro-cid-kpaidhwy>Intro</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac" data-seek="0" data-astro-cid-kpaidhwy>0:00</a> Hello and welcome to this series, where we&#39;re going to build a graph database from scratch in C++, a small one that you can read, run and understand from one end to the other. Let&#39;s begin with a quick look at the kind of graph we&#39;re going to be working with.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=14s" data-seek="14" data-astro-cid-kpaidhwy>0:14</a> This is a small knowledge graph about animals, drawn by Neo4j: what each animal is, where it lives, and what it eats. And a query can walk it, such as two hops down the food chain from the red fox, to the clover and the wheat that its prey eat.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=30s" data-seek="30" data-astro-cid-kpaidhwy>0:30</a> By the end of this episode, we&#39;re going to have run that query in two graph databases, and in a throwaway graph of our own, written in C++. And over the series, we&#39;re going to build a graph database of our own, which answers questions like these and grows towards a knowledge graph. We&#39;re going to draw its graphs too, in a small browser UI made with D3, the JavaScript library for drawing data on the web. My name is Adrian, and this first episode is a little different from the ones that will follow, as most of it is about figuring out what smollerGraph should be. I&#39;d like to do some of that figuring out together with you. So today, we&#39;re going to look at what a graph database is, and at two of them that I have a lot of respect for, Neo4j and Kùzu. A quick note on how the series is made: often, the voice you&#39;re hearing is generated with AI, and it&#39;s designed to sound like me.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=82s" data-seek="82" data-astro-cid-kpaidhwy>1:22</a> On the website of the series, you can find more information about the project. The code is going to be open source on GitHub, tagged at each step of each episode, so that you can follow along, and each episode gets a page here as it comes out.</p><h3 data-astro-cid-kpaidhwy>Why graphs</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=96s" data-seek="96" data-astro-cid-kpaidhwy>1:36</a> As for why a graph database, graphs are at the core of many of the problems we solve through engineering. Knowledge graphs help search engines and AI models find facts, and how those facts relate. In healthcare, a graph can link patients, conditions, treatments and the research behind them. Routing on a map is a search through a graph of roads and junctions, and a file system is a tree of folders and files, with links across it. A distributed system is a graph of services and the calls between them. In an enterprise, batch processing and ETL loads are graphs too, as each job depends on the ones that feed it, so schedulers such as Airflow run them as a directed acyclic graph. A game engine keeps track of its entities and how they relate, such as which object belongs to which parent. And in cybersecurity, graphs show how an attacker could move from one account or machine to the next. So once you understand how a graph is stored and searched, it comes into play in a lot of places.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=157s" data-seek="157" data-astro-cid-kpaidhwy>2:37</a> A well-known example is BloodHound, from SpecterOps, which maps an organisation&#39;s Active Directory and Azure environments as a graph of users, groups, computers and the permissions between them. It uses graph theory to find attack paths, the chains of permissions an attacker could follow to reach something valuable, so that defenders can find and close them first. And its graph lives in Neo4j, next to a Postgres database for the rest of the application.</p><h3 data-astro-cid-kpaidhwy>Towards a knowledge graph</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=182s" data-seek="182" data-astro-cid-kpaidhwy>3:02</a> Where I&#39;d like smollerGraph to head is a knowledge graph, a knowledge base that keeps facts as a graph, with things as nodes and how they relate as relationships. Google introduced its Knowledge Graph in 2012, building on DBpedia and Freebase, and it&#39;s what fills the panel of facts next to a search result. And with large language models, knowledge graphs have come back as a way to structure what&#39;s in text, so that a model can retrieve facts and reason over them.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=209s" data-seek="209" data-astro-cid-kpaidhwy>3:29</a> A knowledge graph is also where smollerGraph meets mvGPT, the other series on this channel, where we&#39;re building a small GPT from scratch in PyTorch. We take it through the whole training pipeline, from pretraining to reinforcement learning, and for now, it writes short stories. At some point, we&#39;re going to bring the two together, with mvGPT asking smollerGraph for facts, so that what it writes can rest on a knowledge graph, and not just on what it picked up in training.</p><h3 data-astro-cid-kpaidhwy>What a graph database is</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=235s" data-seek="235" data-astro-cid-kpaidhwy>3:55</a> A graph database stores data as nodes, and the relationships between them. Here, the red fox is a node, with the label Animal and a property, its name. It eats rabbits, and that relationship is stored as data in its own right, with a type, EATS, a direction, and properties of its own, such as where the fact came from. The rabbit eats clover, which is a node with another label, Plant. Both animals are mammals, and the rabbit lives in the meadow, which is a habitat. This is called the property graph model, and it&#39;s what Neo4j and Kùzu are both built around.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=272s" data-seek="272" data-astro-cid-kpaidhwy>4:32</a> You could keep all of this in MySQL, like the accounts in nanoMMO, with a table of animals and a table of what eats what. Then what the fox&#39;s prey eat is a join of the eats table with a second copy of that table, and each hop further is one more join, which looks the next animals up through an index. A graph database turns this around, as it keeps with each node where its relationships are. So a hop is following a stored reference from one record to the next, and queries that walk many hops, such as a food chain, a route on a map or an attack path, are what it&#39;s built for.</p><h3 data-astro-cid-kpaidhwy>Cypher</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=308s" data-seek="308" data-astro-cid-kpaidhwy>5:08</a> Both databases speak Cypher, a query language that Neo4j created, which draws the pattern you&#39;re looking for in ASCII art. A node goes in round brackets, like a circle, with a variable and a label, here a, for an Animal. A relationship is an arrow between two nodes, with its type in square brackets, which here is LIVES_IN. And the node it points to has a property to match, the name Meadow. The database fills in a with each animal that matches the pattern, and RETURN says what we want back, which here is their names. Cypher has since been opened up as openCypher, and much of it went into GQL, the ISO standard for graph query languages, which was published in 2024.</p><h3 data-astro-cid-kpaidhwy>Neo4j</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=351s" data-seek="351" data-astro-cid-kpaidhwy>5:51</a> Neo4j is the best known graph database, and it&#39;s been around since the late two thousands, from a company that started in Sweden. It&#39;s written in Java, and it runs as a server: applications connect to it over the network, through Bolt, its own binary protocol, or over HTTP. Its Community Edition is open source, and there&#39;s an Enterprise Edition and a cloud service, Aura, on top of it.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=375s" data-seek="375" data-astro-cid-kpaidhwy>6:15</a> Inside, Neo4j has long kept the graph in store files of fixed-size records, with a file for nodes, one for relationships and one for properties. As the records in a file are all one size, a node&#39;s id tells Neo4j where its record is, without an index. A node&#39;s record holds the id of its first relationship, and each relationship&#39;s record links to the next and the previous relationships of both of its nodes, so a node&#39;s relationships form a chain. Properties hang off the node in a chain of their own. Neo4j calls this index-free adjacency: walking from the fox to what it eats follows these ids from record to record.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=415s" data-seek="415" data-astro-cid-kpaidhwy>6:55</a> Now, let&#39;s load that graph into Neo4j and run some queries on it. Neo4j comes as a Docker image, so we start a container of Neo4j five point two six, a long-term support release, and talk to it with cypher-shell, its command-line client. Our knowledge graph is a single CREATE statement in a file: ten nodes, for the animals, plants, classes and habitats, and the relationships between them. We load it with cypher-shell, which runs the file against the database. Then we ask what the red fox eats, which gives us the rabbit and the field mouse. With star two on the relationship, the pattern walks two hops of EATS, down the food chain, and we get the clover and the wheat that its prey eat.</p><h3 data-astro-cid-kpaidhwy>Kùzu</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=456s" data-seek="456" data-astro-cid-kpaidhwy>7:36</a> Kùzu comes from the other end of the field. It started as a research project in Semih Salihoğlu&#39;s group at the University of Waterloo, and it&#39;s written in C++. It&#39;s an embedded database: there&#39;s no server, and it runs inside your program as a library, the way SQLite and DuckDB do. It keeps its data in columns, with its adjacency lists in compressed sparse row form, and its query processor works on batches of values at a time. Then, in October 2025, its authors archived the repository. Its releases still install and run, and all of its code is there to read, which makes it a good reference for a series like this one.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=494s" data-seek="494" data-astro-cid-kpaidhwy>8:14</a> In compressed sparse row form, the relationships of a type are sorted by the node they start from, and the neighbours sit one after another in an array. A second array holds, for each node, where its neighbours start, so what the fox eats is the slice from its offset up to the rabbit&#39;s, the first two neighbours. Reading a node&#39;s neighbours reads values that sit next to each other, which is what disks and CPU caches are fastest at. And each property is a column of its own, so a query reads the properties it needs and skips the rest.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=526s" data-seek="526" data-astro-cid-kpaidhwy>8:46</a> Kùzu&#39;s Python package carries the whole database, so this script is all we need. Opening a database is creating an object pointed at a folder on disk, with a connection to it, and there&#39;s no server anywhere. Kùzu wants a schema first: a node table for species, with the name as its primary key, and a relationship table for EATS, from a species to a species. Then we add five species and four relationships of what eats what, and ask for two hops down the food chain from the red fox. We run it with uv, which installs the package on the fly, and we get the wheat and the clover again, from a database that lives in a folder next to our script.</p><h3 data-astro-cid-kpaidhwy>Side by side</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=564s" data-seek="564" data-astro-cid-kpaidhwy>9:24</a> So, to put the two side by side. Neo4j is a server that applications connect to, while Kùzu is a library that runs inside the application. Neo4j is written in Java, and Kùzu in C++. Neo4j lets you add labels and properties as you go, and Kùzu asks for its tables up front, which it uses to lay out its columns. Neo4j follows references from record to record, and Kùzu reads neighbours and properties as runs of values. They&#39;re two quite different answers to how a graph should live on disk, and both of them speak Cypher.</p><h3 data-astro-cid-kpaidhwy>Where to go deeper</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=600s" data-seek="600" data-astro-cid-kpaidhwy>10:00</a> If you&#39;d like to go deeper on how databases work inside, Andy Pavlo and the CMU Database Group put their database courses from Carnegie Mellon on YouTube, lecture by lecture. They go from how data is laid out on disk, through indexes and query plans, to transactions and recovery, and I&#39;d recommend them alongside this series.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=620s" data-seek="620" data-astro-cid-kpaidhwy>10:20</a> There are also two books I&#39;d recommend, if you prefer reading. Database Internals, by Alex Petrov, goes through how storage engines and distributed databases work, from B-trees to consensus. And Graph Databases, by Ian Robinson, Jim Webber and Emil Eifrem, from Neo4j, covers modelling your data as a graph, and has a chapter on how Neo4j works inside.</p><h3 data-astro-cid-kpaidhwy>What smollerGraph could be</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=642s" data-seek="642" data-astro-cid-kpaidhwy>10:42</a> Now, what should smollerGraph be, with these two in mind? It&#39;s going to be written in C++, which is what Kùzu is written in, and what we used for nanoMMO. My instinct right now is an embedded database, like Kùzu, so it&#39;s a library you can open from a test, with nothing to start first. For storage, I&#39;m leaning towards records that point at each other, like Neo4j&#39;s, as it&#39;s the simplest way to see what a hop costs, and maybe columns later, to measure the difference. It should speak a small subset of Cypher, enough for the queries we care about, and at some point it needs transactions and a log, so a crash doesn&#39;t lose what was written. And we&#39;re going to measure it along the way, running the queries we run on Neo4j and Kùzu. Most of this isn&#39;t settled yet, so if you have opinions, I&#39;d love to read them in the comments.</p><h3 data-astro-cid-kpaidhwy>The plan</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=693s" data-seek="693" data-astro-cid-kpaidhwy>11:33</a> So, here&#39;s a rough plan, which is going to change as we go. We start from pages on disk, as a database reads and writes in fixed-size blocks, then keep nodes and relationships in them, and follow relationships from one node to the next. Then a parser for our subset of Cypher, and a planner that turns a pattern into steps. Indexes come next, for finding where a query should start, then transactions and a log, so that a crash part way through a write leaves the database as it was. Along the way, we benchmark it against Neo4j and Kùzu, on LDBC&#39;s Social Network Benchmark, at a scale that fits on a laptop. We give it a browser UI, which draws query results as a graph with D3, the way Neo4j Browser does. Then we grow it into a knowledge graph, which mvGPT can ask for facts. We&#39;re going to start from the bottom, with the pages.</p><h3 data-astro-cid-kpaidhwy>A throwaway graph in C++</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=744s" data-seek="744" data-astro-cid-kpaidhwy>12:24</a> Before we get to pages and disks, I&#39;d like us to write a first graph of our own, a throwaway one that keeps everything in memory, and answers the food chain question we asked Neo4j and Kùzu. We start from an empty repository, and to build it, we&#39;re going to use CMake, the build system most C++ projects use. CMake doesn&#39;t compile anything on its own, as it generates the build files for a tool such as Ninja, which is what lets one project build on a Mac, on Linux or on Windows. The top-level CMakeLists file opens with cmake minimum required, at version three point two eight, so someone with an older CMake gets a clear error right away. Then the project, smollergraph, at version zero point one, in C++, which CMake writes as C X X, so that it doesn&#39;t go looking for a C compiler we don&#39;t need. We want the C++20 standard, which gives us designated initialisers and string functions such as starts with, and we mark it as required. That way, a compiler that can&#39;t do C++20 stops with an error, instead of quietly falling back to an older standard. We turn the compiler extensions off, so the code sticks to standard C++ and builds with any compiler. Export compile commands writes a file listing how each source file is compiled, which editors read to understand our code. And we switch on the warnings from day one, with all, extra and pedantic, because they get more expensive to fix the longer we wait. Last, add executable declares our program, sg, short for smollerGraph, built from main dot c c in the src folder. The code follows Google&#39;s C++ style guide, which ends source files in dot c c and headers in dot h. In main, we include iostream, the standard library&#39;s header for input and output streams, as we want to print to the terminal. The main function prints a line saying what the program is, and returns zero, which tells whoever started it that it ran fine. A clang-format file says how our code is laid out, and we base it on Google&#39;s style, so nobody has to format anything by hand. An MIT licence, as it&#39;s all open source, and git ignores the build folder, so nothing CMake generates ends up in the repository.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=875s" data-seek="875" data-astro-cid-kpaidhwy>14:35</a> Let&#39;s configure the project, which is when CMake writes those build files for us. Dash S says where the source is, and dash B where the build folder goes, so everything it generates stays out of the source tree. Dash G picks the generator, Ninja, a small and fast build tool that came out of Google&#39;s work on Chrome. Then we build with dash dash build, which runs Ninja for us, and run sg, which prints its line.</p><h3 data-astro-cid-kpaidhwy>Nodes and relationships</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=902s" data-seek="902" data-astro-cid-kpaidhwy>15:02</a> The graph goes in a header, graph dot h. It&#39;s wrapped in a header guard, a define named after the file&#39;s path, as the style guide asks, so that a file that pulls it in twice doesn&#39;t declare everything twice. We include cstddef, for size t, the type the standard library uses for sizes. Then cstdint, for integers of a fixed width, such as thirty-two bits. And string, for the names of nodes and the types of relationships. String view comes next, which is a view of characters that someone else owns, so a function can take any text without copying it. Unordered map is the standard library&#39;s hash map, which we&#39;re going to use to find a node by its name. And vector, its growable array, where the nodes and the relationships live. Everything goes in a namespace, smollergraph, so our names can&#39;t clash with another library&#39;s. A node&#39;s id is a thirty-two bit unsigned integer, which we name NodeId with a using alias, and a relationship&#39;s id gets a type of its own. Four billion of each is plenty for now, and they take half the memory of sixty-four bit ids, which matters once there are millions of them. A Node is a struct, which in C++ is a class whose members are public, and we use it for plain data. It holds the node&#39;s name, and a vector with the ids of the relationships that start at it. Above it, we write why: the relationships that start at this node, so a hop needs no search. A Relationship holds its type, such as EATS, and the two nodes it joins, from and to, which also give it its direction. Then the Graph class, and over it, a comment saying it&#39;s a graph kept in memory, nodes by name, and relationships with a type and a direction. Add node takes a name and returns that node&#39;s id, adding the node the first time it sees the name, which its comment says. Add relationship joins two nodes with a type. Neighbours returns the nodes one hop from a node, along relationships of one type. It&#39;s marked const, which means calling it can&#39;t change the graph, so it works on a graph we&#39;re just reading. Then three small accessors, which the style guide names in lowercase: a node&#39;s name, and how many nodes and relationships there are. Inside, the graph keeps its nodes and its relationships in two vectors, so an id is a place in a vector. And a hash map goes from a name to a node&#39;s id. Each data member ends in an underscore, which is how the style guide marks them. In graph dot c c, add node first works out the id a new node would get, which is the number of nodes so far. The size of a vector is a size t, which is sixty-four bits on our machines, so a static cast converts it to our thirty-two bit id, saying that we mean it. Try emplace puts the name in the map with that id, unless the name is there already. It returns where the entry is and whether it added it, which a structured binding unpacks into two names. If it added it, we push the node onto the vector, with designated initialisers, which name each field as we fill in the struct. Either way, we return the id the map holds. So asking for the rabbit twice gives the rabbit&#39;s id both times, and the graph doesn&#39;t get a second rabbit. The map and the vector stay in step, as both of them change inside that one if. Add relationship takes the ids of the two nodes it joins, and the type between them, as a string view. It works much like Add node, giving the new relationship the next id, which is the number of relationships so far, with a static cast like before. Then it pushes the relationship onto the vector, with its type and its two nodes. Then it appends that id to the out list of the node it starts from. Neighbours goes through the ids in the node&#39;s out list, and looks each relationship up by its id, which is a place in a vector. It keeps the ones of the type we asked for, and collects the node each one points to. So the line that appends a relationship&#39;s id to its node is the whole idea of index-free adjacency, in its simplest form: a node keeps a list of its relationships, so a hop doesn&#39;t search for them. In CMake, add library makes a library, smollergraph, from graph dot c c, so that the program and, later, the tests can both use the graph. Target include directories lets whatever links the library include its headers from src. And sg links it, privately, as nothing links sg in turn. In main, we include graph dot h, our own header, and make a graph by hand. We add the red fox, with two relationships of EATS, to the rabbit and the field mouse. Each Add node inside those calls adds the prey the first time it&#39;s named, and returns its id. And the fox gets one relationship of LIVES_IN, to the forest. Then we print what the fox eats, with a range-based for loop, which goes through each id that Neighbours returns.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1204s" data-seek="1204" data-astro-cid-kpaidhwy>20:04</a> Let&#39;s build it, which compiles the library and links it into sg. And when we run it, it prints that the red fox eats the rabbit, and the field mouse, while the forest is left out, as that relationship is of another type.</p><h3 data-astro-cid-kpaidhwy>Facts from a file</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1219s" data-seek="1219" data-astro-cid-kpaidhwy>20:19</a> Instead of building the graph by hand, we&#39;re going to read it from a file. Data slash animals dot txt holds the knowledge graph from the start of the episode, a fact a line, written as a Cypher pattern. The first node goes in round brackets, then the relationship&#39;s type in square brackets with an arrow, and then the node it points to. The first four facts say what each animal is: the red fox, the rabbit and the field mouse are mammals, and the tawny owl is a bird. The next four say where they live, with the fox and the owl in the forest, and the rabbit and the mouse in the meadow. The clover and the wheat grow in the meadow too. And the last five are the food chain. The fox eats the rabbit and the field mouse, and the owl eats the field mouse as well. The rabbit eats clover, and the field mouse eats wheat. So there are ten nodes, for four animals, two plants, two classes and two habitats, and fifteen relationships between them. A line starting with a hash is a comment, which says what the file holds. Writing facts this way keeps the file easy to read, and close to how we&#39;d ask for them in Cypher. Facts dot h declares Load facts, the function that reads them. It includes istream, the standard library&#39;s input streams, so it reads from a file and, in a test, from a string. Then graph dot h, for the graph it fills in. Load facts takes the stream, the graph to add the facts to, and a string for the error. The graph and the error are references, with an ampersand, so the function changes the caller&#39;s objects and not copies of them. Taking a stream instead of a file name keeps files out of it, which is what lets a test hand it a string. An error that comes back as a value also shows up in the function&#39;s signature, so a caller can see that it has to check. It returns a bool, which is true when it read the whole stream. The style guide doesn&#39;t use exceptions, so a failure comes back as the return value, with the line it couldn&#39;t read in the error. Its comment says all of this: it reads facts into the graph, one a line, written as Cypher patterns, such as the red fox eating the rabbit. Blank lines and lines starting with a hash are skipped, and on a line it can&#39;t read, it stops, puts the line in the error and returns false. In facts dot c c, we include string view, as we&#39;re going to cut each line into pieces without copying them. Load facts has the signature from the header, and its body is a loop over the lines. We read the stream a line at a time, into one string we reuse, with get line. Get line returns the stream, which turns false once there&#39;s nothing left to read, and that ends the loop. We skip blank lines and comments, with starts with, which strings have from C++20. Then we look for the two places where a fact splits. The first is where the opening node closes and the relationship opens, and the second is where the relationship ends in its arrow. Find returns where each one is, or n pos when it isn&#39;t there. If the line doesn&#39;t start and end with a bracket, or either piece is missing, or they&#39;re the wrong way round, we keep the line as the error and stop. Then we take the pieces as string views of the line, without copying it. The first name is between the opening bracket and the first piece, and the type is between the two pieces. The second name is what&#39;s left after the arrow, without the closing bracket, which the comment over it says. Add node gives us both nodes, adding them the first time they&#39;re named, and add relationship joins them. And once the loop has read the last line, Load facts returns true. Facts dot c c goes into the library, next to the graph. Main now takes the file&#39;s path as an argument. We include fstream, for reading files, and string, along with our facts dot h. Arg c is how many arguments the program got, counting its own name, and arg v holds them. With anything other than one argument, we print how to use it, to standard error, and return one, so a script can tell that it failed. We open the file with an input file stream, and check that it opened. Then we load the facts, and if a line can&#39;t be read, we print it, so whoever runs sg can see which fact to fix, and return one. Returning one tells a script that something went wrong, as it does after the usage. And at the end, we print the counts. The stream operator chains one piece after the next onto standard out: the number of nodes, and then the number of relationships.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1486s" data-seek="1486" data-astro-cid-kpaidhwy>24:46</a> We build it again, and run it on the animals, which reads the file a line at a time into the graph. That gives ten nodes and fifteen relationships, the counts Neo4j loaded from its own file at the start.</p><h3 data-astro-cid-kpaidhwy>Walking the graph</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1500s" data-seek="1500" data-astro-cid-kpaidhwy>25:00</a> To start a walk from a node by its name, the graph needs a way to look a name up without adding it. So graph dot h includes optional, the standard library&#39;s type for a value that may or may not be there. Find returns an optional node id, which is empty when there&#39;s no node by that name. It&#39;s const, like Neighbours, as looking a name up doesn&#39;t change the graph. Returning an optional, and not a made-up id that means no node, makes the caller check before using it. Its comment says it returns the node with this name, if the graph has one. In graph dot c c, Find looks the name up in the map, and returns standard null opt, the empty optional, when it isn&#39;t there, or the id when it is. The walk gets a header of its own, query dot h, as it&#39;s the first piece of what&#39;s going to become our query engine. Walk takes the graph, a start node, a relationship type and a number of hops. It returns the nodes that many hops away, each once, in the order a breadth-first walk reaches them. Breadth first means it goes a hop at a time, and finishes all the nodes at one distance before it moves on to the next. In query dot c c, we include algorithm, for find, and utility, for move. Walk keeps a frontier, the nodes at the distance it has reached, which starts out as the start node on its own. For each hop, it builds the next frontier from the neighbours of each node in the current one. Two paths can lead to one node, such as two animals that eat one plant, so a node goes in once, which standard find checks. The comment over that check says so: two paths can lead to one node, and it&#39;s listed once. A search through a vector is plenty for a few nodes, and we can come back to it when the graph gets bigger. Then the next frontier becomes the current one, moved instead of copied, as we don&#39;t need the old one any more. And after the last hop, the frontier that was moved into place is the answer. Query dot c c joins the library, next to the graph and the facts. In main, we include charconv, for turning text into a number, then optional, for what Find returns, and string view. And query dot h, our new header, for the walk. Main takes four arguments now: the file, the start node&#39;s name, the relationship type and the number of hops. Loading the facts works as it did before, with the file&#39;s path in the first argument. Then Find looks the start node up, by the name in the second argument, and if it isn&#39;t there, we say so and return one. The hops come in as text, so from chars converts them, and it reports an error without exceptions. We check that it read the whole argument, as a number that isn&#39;t negative. Then we walk, and print each node&#39;s name.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1669s" data-seek="1669" data-astro-cid-kpaidhwy>27:49</a> Let&#39;s build it, and ask for one hop of EATS from the red fox, which follows the fox&#39;s relationships of that type to the nodes they point at. That gives us the rabbit and the field mouse. With two hops, we go down the food chain, from the fox&#39;s prey to what they eat in turn, which is the clover and the wheat. And that&#39;s the answer Neo4j and Kùzu gave us earlier, from under two hundred lines of our own C++.</p><h3 data-astro-cid-kpaidhwy>Tests</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1697s" data-seek="1697" data-astro-cid-kpaidhwy>28:17</a> Now that we&#39;ve seen it work, let&#39;s pin it down with tests. We&#39;re going to use GoogleTest, Google&#39;s test framework for C++. Fetch content, a module that comes with CMake, downloads it when we configure, from the release we name by its version. Make available then adds it to our build, like a part of our own project. Enable testing turns on CTest, CMake&#39;s test runner. All of this goes before the warning flags, so that they apply to our code and not to GoogleTest&#39;s. At the bottom, the tests are an executable of their own, linked with our library and with g test main, which gives them a main function that runs all the tests. Then g test discover tests registers each test with CTest, so it can run them and report them one by one. In graph test dot c c, the style guide puts the header under test first, graph dot h. Then sstream, for a string stream, which lets us hand Load facts text from a string instead of a file. Our other two headers come next, along with GoogleTest&#39;s. The tests go in our namespace, inside an unnamed namespace, which keeps what&#39;s in it private to this file. A small helper, Names, turns node ids into their names, so a test can compare strings we can read. The first test checks that adding a name twice gives back one node, so a name can&#39;t end up as two nodes. Expect EQ checks that two values are equal, and reports a failure but carries on with the test. The second checks that Neighbours follows one type of relationship. It builds a small graph by hand, like main did in step two. The prey and the forest are added inside the calls that join them to the fox, which eats the rabbit and lives in the forest. Then it checks that the fox&#39;s neighbours along EATS are the rabbit alone, and not the forest. The third loads the food chain from a string. The string is a comment and four facts, written across lines, as C++ joins string literals that sit next to each other. They&#39;re the food chain from the file: the fox eats the rabbit and the field mouse, which eat the clover and the wheat. Then the test loads them into a graph. Assert true stops the test right there if the facts don&#39;t load, and prints the error, as the rest of the test would make no sense. And it walks two hops from the red fox, which has to give the clover and the wheat. Find gives us the fox&#39;s id, and the star in front of it takes the value out of the optional, which is there, as we&#39;ve just loaded the fox. And the last checks that a line that isn&#39;t a fact stops the load. Its line has the type outside of square brackets, which Load facts can&#39;t read. Expect false checks that the load fails, and Expect EQ that the error holds the line, so whoever reads the message knows which fact to fix. Last, a README says how to build it, run it and test it.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1866s" data-seek="1866" data-astro-cid-kpaidhwy>31:06</a> We configure again, which downloads GoogleTest this time, and build it, along with our tests. Then ctest runs them, with dash dash test dir pointing it at the build folder, and all four of them pass.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1880s" data-seek="1880" data-astro-cid-kpaidhwy>31:20</a> So, that&#39;s our throwaway graph, and what it leaves us with. The CMake project, the tests, the facts file and the three functions the rest of the code calls are going to stay. The vectors behind those functions are what goes, as everything they hold is gone the moment sg exits. From here, the plan is to move the nodes and relationships into pages on disk, behind these functions, so that our tests keep checking that the answers don&#39;t change.</p><h3 data-astro-cid-kpaidhwy>Wrap-up</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1906s" data-seek="1906" data-astro-cid-kpaidhwy>31:46</a> So, today we looked at why graphs come up in so many places, and at where smollerGraph is heading: a knowledge graph that mvGPT can use, with a browser UI of its own to draw it. We went through the property graph model, and Cypher, which draws the pattern a query looks for. We saw how Neo4j keeps a graph as records that point at each other, and how Kùzu keeps it in columns, with compressed sparse row adjacency, and we ran our food chain query on both. We went through the decisions that are still open, along with a rough plan for building it. And we wrote a first, throwaway graph in C++, which keeps each node&#39;s relationships beside it, walks the food chain to the clover and the wheat, and has tests to pin that down.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1951s" data-seek="1951" data-astro-cid-kpaidhwy>32:31</a> This is going to be an evolving project, and right now it&#39;s very much open, so I&#39;d love to hear from you. Let me know in the comments what you&#39;d like a graph database of our own to do, and if you&#39;d like to follow along, subscribe to the channel. I hope you find this useful, and thanks for watching.</p></div></section></main><aside aria-labelledby="chapters" data-astro-cid-kpaidhwy><div class="mini-slot" data-mini-slot data-astro-cid-kpaidhwy></div><h2 class="section-title" id="chapters" data-astro-cid-kpaidhwy>Chapters</h2><ol class="chapters" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac" data-seek="0" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:00</span><span data-astro-cid-kpaidhwy>Intro</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=96s" data-seek="96" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:36</span><span data-astro-cid-kpaidhwy>Why graphs</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=182s" data-seek="182" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>3:02</span><span data-astro-cid-kpaidhwy>Towards a knowledge graph</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=234s" data-seek="234" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>3:54</span><span data-astro-cid-kpaidhwy>What a graph database is</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=308s" data-seek="308" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>5:08</span><span data-astro-cid-kpaidhwy>Cypher</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=350s" data-seek="350" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>5:50</span><span data-astro-cid-kpaidhwy>Neo4j</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=455s" data-seek="455" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>7:35</span><span data-astro-cid-kpaidhwy>Kùzu</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=563s" data-seek="563" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>9:23</span><span data-astro-cid-kpaidhwy>Side by side</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=600s" data-seek="600" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>10:00</span><span data-astro-cid-kpaidhwy>Where to go deeper</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=642s" data-seek="642" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>10:42</span><span data-astro-cid-kpaidhwy>What smollerGraph could be</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=692s" data-seek="692" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>11:32</span><span data-astro-cid-kpaidhwy>The plan</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=744s" data-seek="744" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>12:24</span><span data-astro-cid-kpaidhwy>A throwaway graph in C++</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=901s" data-seek="901" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>15:01</span><span data-astro-cid-kpaidhwy>Nodes and relationships</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1219s" data-seek="1219" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>20:19</span><span data-astro-cid-kpaidhwy>Facts from a file</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1499s" data-seek="1499" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>24:59</span><span data-astro-cid-kpaidhwy>Walking the graph</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1697s" data-seek="1697" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>28:17</span><span data-astro-cid-kpaidhwy>Tests</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=DFNrCJRnUac&amp;t=1906s" data-seek="1906" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>31:46</span><span data-astro-cid-kpaidhwy>Wrap-up</span></a></li></ol></aside></div><nav class="wrap pager" aria-label="Episodes" data-astro-cid-kpaidhwy><span data-astro-cid-kpaidhwy></span><a class="next" href="/ep002-pages-on-disk/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>Episode 2 →</span><span data-astro-cid-kpaidhwy>Graph database in C++ with pages on disk</span></a></nav><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html>

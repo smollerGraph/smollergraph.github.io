@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://smollergraph.github.io/sitemap.xml

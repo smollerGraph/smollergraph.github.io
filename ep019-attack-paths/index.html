@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Active Directory attack paths in a graph database | smollerGraph</title><meta name="description" content="A made-up company's Active Directory as a graph, and Cypher that follows several relationship types at once, so smollerGraph finds the paths from an account to Domain Admins, the way BloodHound does, in the browser too."><link rel="canonical" href="https://smollergraph.github.io/ep019-attack-paths/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="video.episode"><meta property="og:title" content="Active Directory attack paths in a graph database"><meta property="og:description" content="A made-up company's Active Directory as a graph, and Cypher that follows several relationship types at once, so smollerGraph finds the paths from an account to Domain Admins, the way BloodHound does, in the browser too."><meta property="og:url" content="https://smollergraph.github.io/ep019-attack-paths/"><meta property="og:locale" content="en_GB"><meta property="og:image" content="https://smollergraph.github.io/thumbs/ep019-attack-paths.2765c70dd7.jpg"><meta property="og:image:alt" content="Active Directory attack paths in a graph database | Building smollerGraph"><meta name="twitter:card" content="summary_large_image"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"Active Directory attack paths in a graph database | Building smollerGraph","description":"Attack paths in a company's Active Directory are a shortest path question, and BloodHound made that well known, with Neo4j and Cypher. We make up a company's directory as facts, 275 accounts with their groups and computers, joined by five of the relationships BloodHound draws, MemberOf, AdminTo, HasSession, ForceChangePassword and GenericAll, each pointing the way an attacker would go. smollerGraph's graph, planner and parser learn to follow several relationship types at once, written with bars as Cypher writes them, and 105 of the accounts turn out to have a path to Domain Admins. Taking the backup account out of Domain Admins changes nothing, as it's still an admin on the domain controller, and taking away Engineering's full control of the database's account brings it down to 38. The explorer opens the company in your browser. It's a vanilla take on what BloodHound does, on a company that doesn't exist, built to see how it works.","thumbnailUrl":["https://smollergraph.github.io/thumbs/ep019-attack-paths.2765c70dd7.jpg"],"uploadDate":"2026-11-20","duration":"PT0H24M47S","embedUrl":"https://www.youtube.com/embed/QbQu2bVbqVA","url":"https://www.youtube.com/watch?v=QbQu2bVbqVA","hasPart":[{"@type":"Clip","name":"Intro","startOffset":0,"endOffset":46,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA"},{"@type":"Clip","name":"Last time","startOffset":46,"endOffset":81,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA&t=46s"},{"@type":"Clip","name":"Attack paths","startOffset":81,"endOffset":216,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA&t=81s"},{"@type":"Clip","name":"Today","startOffset":216,"endOffset":249,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA&t=216s"},{"@type":"Clip","name":"A made-up company","startOffset":249,"endOffset":547,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA&t=249s"},{"@type":"Clip","name":"Several types at once","startOffset":547,"endOffset":870,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA&t=547s"},{"@type":"Clip","name":"A bar in Cypher","startOffset":870,"endOffset":961,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA&t=870s"},{"@type":"Clip","name":"The paths","startOffset":961,"endOffset":1018,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA&t=961s"},{"@type":"Clip","name":"In the explorer","startOffset":1018,"endOffset":1294,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA&t=1018s"},{"@type":"Clip","name":"Cutting the paths","startOffset":1294,"endOffset":1390,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA&t=1294s"},{"@type":"Clip","name":"What's missing","startOffset":1390,"endOffset":1437,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA&t=1390s"},{"@type":"Clip","name":"Wrap-up","startOffset":1437,"endOffset":1487,"url":"https://www.youtube.com/watch?v=QbQu2bVbqVA&t=1437s"}]}</script><meta property="video:release_date" content="2026-11-20"><meta property="video:duration" content="1487"><meta property="video:tag" content="graph database"><meta property="video:tag" content="bloodhound"><meta property="video:tag" content="active directory"><meta property="video:tag" content="attack paths"><meta property="video:tag" content="attack path analysis"><meta property="video:tag" content="shortest path"><meta property="video:tag" content="cypher"><meta property="video:tag" content="neo4j"><meta property="video:tag" content="cybersecurity"><meta property="video:tag" content="blue team"><meta property="video:tag" content="domain admins"><meta property="video:tag" content="webassembly"><meta property="video:tag" content="c++"><meta property="video:tag" content="smollergraph"><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.player[data-astro-cid-g2mknjow]{aspect-ratio:16/9;border:1px solid var(--line);box-shadow:8px 8px 0 var(--surface-2);background:#000;position:relative}.player[data-astro-cid-g2mknjow].away:after{content:"In the mini player";font:.85rem var(--font-mono);color:var(--faint);place-items:center;display:grid;position:absolute;inset:0}.screen[data-astro-cid-g2mknjow],.frame[data-astro-cid-g2mknjow]{width:100%;height:100%}.frame[data-astro-cid-g2mknjow]{overflow:hidden}.frame[data-astro-cid-g2mknjow] iframe,.start[data-astro-cid-g2mknjow],.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{border:0;width:100%;height:100%;display:block}.start[data-astro-cid-g2mknjow]{cursor:pointer;background:0 0;padding:0;position:relative}.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{object-fit:cover}.screen[data-astro-cid-g2mknjow].docked{z-index:9;position:fixed}.docked[data-astro-cid-g2mknjow] .frame[data-astro-cid-g2mknjow]{border:1px solid var(--line);box-shadow:6px 6px 0 var(--shadow);background:#000}.screen[data-astro-cid-g2mknjow].corner{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));aspect-ratio:16/9;width:min(58vw,340px);height:auto}.close[data-astro-cid-g2mknjow]{border:1px solid var(--line);background:var(--surface-2);width:26px;height:26px;color:var(--muted);cursor:pointer;padding:0;display:none;position:absolute;top:-12px;right:-12px}.close[data-astro-cid-g2mknjow]:hover{color:var(--ember-2);border-color:var(--ember)}.close[data-astro-cid-g2mknjow] svg{fill:currentColor;width:12px;height:12px;margin:auto;display:block}.docked[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{display:block}.corner[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{right:-6px}.docked[data-astro-cid-g2mknjow] .start[data-astro-cid-g2mknjow] .play{width:55px;height:40px}.start[data-astro-cid-g2mknjow] .play{width:88px;height:64px;color:var(--ember);filter:drop-shadow(6px 6px 0 var(--shadow));transition:color .12s;position:absolute;top:50%;left:50%;translate:-50% -50%}.start[data-astro-cid-g2mknjow]:hover .play,.start[data-astro-cid-g2mknjow]:focus-visible .play{color:var(--ember-2)}.draft[data-astro-cid-g2mknjow]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;padding:24px;display:grid}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]{background:rgb(var(--bg-rgb) / .8);gap:12px;margin:0;padding:20px 28px;display:grid}.draft[data-astro-cid-g2mknjow] .display[data-astro-cid-g2mknjow]{font-size:clamp(2rem,6vw,4rem)}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]>span[data-astro-cid-g2mknjow]:last-child{color:var(--muted);font-family:var(--font-mono);font-size:.85rem}}
+@layer aphrodite{.draft-banner[data-astro-cid-kpaidhwy]{z-index:3;padding:8px var(--gutter);background:var(--ember-2);color:var(--on-ember);font:600 .85rem var(--font-mono);text-align:center;margin:0;position:fixed;inset:auto 0 0}.muted[data-astro-cid-kpaidhwy]{color:var(--muted)}.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:48px;margin-top:40px;display:grid}main[data-astro-cid-kpaidhwy]{min-width:0}main[data-astro-cid-kpaidhwy]>section[data-astro-cid-kpaidhwy]{margin-top:56px}.description[data-astro-cid-kpaidhwy]{margin:32px 0 0;font-size:1.05rem}.topics[data-astro-cid-kpaidhwy]{margin:16px 0 0}aside[data-astro-cid-kpaidhwy]{--top:calc(var(--bar-h,0px) + 24px);top:var(--top);max-height:calc(100vh - var(--top) - 24px);flex-direction:column;transition:top .2s,max-height .2s;display:flex;position:sticky}html:has(.bar.away:not(:focus-within)) aside[data-astro-cid-kpaidhwy]{--top:24px}@media (prefers-reduced-motion:reduce){aside[data-astro-cid-kpaidhwy]{transition:none}}.mini-slot[data-astro-cid-kpaidhwy]{aspect-ratio:16/9;flex-shrink:0;margin-bottom:32px;display:none}@media (width>=901px){html.mini-docked .mini-slot[data-astro-cid-kpaidhwy]{display:block}}.time[data-astro-cid-kpaidhwy]{font-family:var(--font-mono);color:var(--ember-2);font-variant-numeric:tabular-nums;font-size:.85rem;text-decoration:none}a[data-astro-cid-kpaidhwy].time:hover{text-decoration:underline}.chapters[data-astro-cid-kpaidhwy]{overscroll-behavior:contain;scrollbar-width:thin;border-left:3px solid var(--line);min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{color:var(--text);grid-template-columns:4.5em 1fr;gap:8px;padding:7px 12px;line-height:1.4;text-decoration:none;display:grid}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{background:var(--surface);box-shadow:-3px 0 0 var(--ember)}.chapters[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{padding-top:1px}.steps[data-astro-cid-kpaidhwy]{border-top:1px solid var(--line);margin:20px 0 0;padding:0;list-style:none}.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{border-bottom:1px solid var(--line);grid-template-columns:4.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 16px;padding:12px 0;display:grid}.step[data-astro-cid-kpaidhwy]{flex-wrap:wrap;align-items:baseline;gap:4px 14px;display:flex}.step[data-astro-cid-kpaidhwy] code[data-astro-cid-kpaidhwy]{color:var(--code)}.links[data-astro-cid-kpaidhwy]{gap:14px;font-size:.95rem;display:flex}.transcript[data-astro-cid-kpaidhwy] h3[data-astro-cid-kpaidhwy]{margin:36px 0 12px;font-size:1.15rem}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy]{color:var(--prose);margin:0 0 16px}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{margin-right:6px}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr 1fr;gap:24px;margin-top:72px;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{background:var(--surface);border:1px solid var(--line);color:var(--text);gap:4px;padding:18px 20px;text-decoration:none;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{border-color:var(--ember)}.next[data-astro-cid-kpaidhwy]{text-align:right}@media (width<=900px){.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr);gap:40px}aside[data-astro-cid-kpaidhwy]{grid-row:2;max-height:none;position:static}main[data-astro-cid-kpaidhwy]{display:contents}main[data-astro-cid-kpaidhwy]>.player{grid-row:1}}@media (width<=600px){.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{grid-template-columns:4em minmax(0,1fr)}.links[data-astro-cid-kpaidhwy]{grid-column:2}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr}}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><p class="kicker"><a href="/episodes/">Episodes</a><span>Episode 19</span><span>25 min</span><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA">Watch on YouTube</a></p><h1>Active Directory attack paths in a graph database</h1><p class="about">A made-up company&#39;s Active Directory as a graph, and Cypher that follows several relationship types at once, so smollerGraph finds the paths from an account to Domain Admins, the way BloodHound does, in the browser too.</p></header><div class="wrap layout" data-astro-cid-kpaidhwy><main data-astro-cid-kpaidhwy><div class="player" data-player="QbQu2bVbqVA" data-title="Active Directory attack paths in a graph database | Building smollerGraph" data-astro-cid-g2mknjow><div class="screen" data-astro-cid-g2mknjow><div class="frame" data-astro-cid-g2mknjow><button type="button" class="start" aria-label="Play Active Directory attack paths in a graph database | Building smollerGraph" data-astro-cid-g2mknjow><img src="/thumbs/ep019-attack-paths.2765c70dd7.webp" class="astro-g2mknjow" alt="" width="1280" height="720" data-astro-cid-g2mknjow><svg class="play" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="22" height="16" fill="currentColor"></rect><path d="M8 4h2v8h-2zM10 5h2v6h-2zM12 6h2v4h-2zM14 7h2v2h-2z" fill="var(--on-ember)"></path></svg></button></div><button type="button" class="close" aria-label="Close the mini player" data-astro-cid-g2mknjow><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></div></div><script type="module">var e=`https://www.youtube-nocookie.com`,t=document.querySelector(`[data-player]`),n=t?.querySelector(`.screen`),r=t?.querySelector(`.frame`);if(t&&n&&r){let i=document.querySelector(`[data-mini-slot]`),a=(t,n,r=[])=>t.contentWindow?.postMessage(JSON.stringify({event:`command`,func:n,args:r}),e),o=!0,s=!1,c=!1,l=``,u=()=>{if(!s)return;let e=i?.getClientRects().length?i.getBoundingClientRect():null,t=e?`${e.left},${e.top},${e.width},${e.height}`:`corner`;t!==l&&(l=t,n.classList.toggle(`corner`,!e),e?Object.assign(n.style,{left:`${e.left}px`,top:`${e.top}px`,width:`${e.width}px`,height:`${e.height}px`}):n.removeAttribute(`style`)),requestAnimationFrame(u)},d=e=>{s=e,l=``,document.documentElement.classList.toggle(`mini-docked`,e),t.classList.toggle(`away`,e),n.classList.toggle(`docked`,e),e?requestAnimationFrame(u):(n.classList.remove(`corner`),n.removeAttribute(`style`))},f=()=>{let e=!o&&!c;e!==s&&d(e)},p=n=>{let i=r.querySelector(`iframe`);if(i){a(i,`seekTo`,[n,!0]),a(i,`playVideo`);return}let o=document.createElement(`iframe`),s=new URLSearchParams({autoplay:`1`,enablejsapi:`1`,rel:`0`,start:String(Math.floor(n))});o.src=`${e}/embed/${t.dataset.player}?${s}`,o.title=t.dataset.title??``,o.allow=`autoplay; encrypted-media; picture-in-picture; fullscreen`,o.allowFullscreen=!0,r.replaceChildren(o)};t.dataset.follow!==`no`&&new IntersectionObserver(([e])=>{o=e.intersectionRatio>=.5||e.boundingClientRect.top>0,o&&(c=!1),f()},{threshold:[0,.5,1]}).observe(t),t.querySelector(`.start`)?.addEventListener(`click`,()=>p(0)),n.querySelector(`.close`)?.addEventListener(`click`,()=>{let e=r.querySelector(`iframe`);e&&a(e,`pauseVideo`),c=!0,f()}),document.addEventListener(`click`,e=>{let t=e.target.closest(`a[data-seek]`);!t||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),c=!1,p(Number(t.dataset.seek)),f())})}</script><p class="description" data-astro-cid-kpaidhwy>Attack paths in a company&#39;s Active Directory are a shortest path question, and BloodHound made that well known, with Neo4j and Cypher. We make up a company&#39;s directory as facts, 275 accounts with their groups and computers, joined by five of the relationships BloodHound draws, MemberOf, AdminTo, HasSession, ForceChangePassword and GenericAll, each pointing the way an attacker would go. smollerGraph&#39;s graph, planner and parser learn to follow several relationship types at once, written with bars as Cypher writes them, and 105 of the accounts turn out to have a path to Domain Admins. Taking the backup account out of Domain Admins changes nothing, as it&#39;s still an admin on the domain controller, and taking away Engineering&#39;s full control of the database&#39;s account brings it down to 38. The explorer opens the company in your browser. It&#39;s a vanilla take on what BloodHound does, on a company that doesn&#39;t exist, built to see how it works.</p><p class="topics muted" data-astro-cid-kpaidhwy>Topics: <a href="/episodes/?topic=cypher" data-astro-cid-kpaidhwy>Cypher</a>, <a href="/episodes/?topic=graph-algorithms" data-astro-cid-kpaidhwy>Graph algorithms</a>, <a href="/episodes/?topic=visualization" data-astro-cid-kpaidhwy>Visualization</a></p><section aria-labelledby="code" data-astro-cid-kpaidhwy><h2 class="section-title" id="code" data-astro-cid-kpaidhwy>The code</h2><p class="muted" data-astro-cid-kpaidhwy>Each step on screen is a tag in <a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-kpaidhwy>the database&#39;s repository</a>. The code at the end of the episode is <a href="https://github.com/smollerGraph/smollerGraph/tree/ep019/end" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep019/end</code></a>.</p><ol class="steps" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=249s" data-seek="249" data-astro-cid-kpaidhwy>4:09</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep019/step-1</code><span class="muted" data-astro-cid-kpaidhwy>A made-up company</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep019/step-1" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep018/end...ep019/step-1" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=577s" data-seek="577" data-astro-cid-kpaidhwy>9:37</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep019/step-2</code><span class="muted" data-astro-cid-kpaidhwy>Several types at once</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep019/step-2" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep019/step-1...ep019/step-2" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=870s" data-seek="870" data-astro-cid-kpaidhwy>14:30</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep019/step-3</code><span class="muted" data-astro-cid-kpaidhwy>A bar in Cypher</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep019/step-3" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep019/step-2...ep019/step-3" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1018s" data-seek="1018" data-astro-cid-kpaidhwy>16:58</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep019/step-4</code><span class="muted" data-astro-cid-kpaidhwy>In the explorer</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep019/step-4" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep019/step-3...ep019/step-4" data-astro-cid-kpaidhwy>Changes</a></span></li></ol></section><section aria-labelledby="transcript" data-astro-cid-kpaidhwy><div class="transcript" data-astro-cid-kpaidhwy><h2 class="section-title" id="transcript" data-astro-cid-kpaidhwy>Transcript</h2><h3 data-astro-cid-kpaidhwy>Intro</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA" data-seek="0" data-astro-cid-kpaidhwy>0:00</a> In this made-up company, a hundred and five of its two hundred and seventy-five accounts have a path to Domain Admins, the group that runs the whole network. Our graph database finds a shortest path for each of them in about two milliseconds, in a browser tab, with a single Cypher query.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=16s" data-seek="16" data-astro-cid-kpaidhwy>0:16</a> Welcome back to episode nineteen, where we&#39;re going to look at a company&#39;s network the way an attacker does, as a graph. To get there, our Cypher learns to follow several kinds of relationship in one pattern.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=28s" data-seek="28" data-astro-cid-kpaidhwy>0:28</a> The series has a website of its own, with the background on the project and where it&#39;s heading. The code is on GitHub, and each step you see in these videos has a tag there, so you can build it as it was at that point. And there&#39;s a page on the site for each episode, where you can jump to a chapter or see which files it changed.</p><h3 data-astro-cid-kpaidhwy>Last time</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=47s" data-seek="47" data-astro-cid-kpaidhwy>0:47</a> Last time, the explorer moved into a browser tab, without a server behind it. Emscripten compiled our library to WebAssembly, more or less unchanged, and the page builds its graph of mammals and birds from the Wikidata facts each time it opens. CI publishes it next to the API docs, on GitHub Pages, so anyone can try a query without installing anything. It has one graph to offer, though, with one relationship type in it, the parent taxon. Today it gets a second graph, and that one needs several types at once.</p><h3 data-astro-cid-kpaidhwy>Attack paths</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=82s" data-seek="82" data-astro-cid-kpaidhwy>1:22</a> This is one of my favourite uses of a graph database, and it comes from security. A lot of companies run their Windows networks on Active Directory, Microsoft&#39;s directory of accounts, groups and computers, which decides who can log on where, and who can change what. At the top sits a group called Domain Admins, whose members can change any account and any computer in the domain. Each permission on its own looks harmless, a group here, an admin right on a computer there, and they&#39;re kept as long lists. Chained together, though, a few of them can lead from an ordinary account all the way to Domain Admins. John Lambert, at Microsoft, put it as defenders thinking in lists, while attackers think in graphs.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=122s" data-seek="122" data-astro-cid-kpaidhwy>2:02</a> Here&#39;s the kind of chain I mean, four hops long. Amy works on the helpdesk, so her account is a member of the Helpdesk group. The helpdesk is an admin on each workstation, so that it can fix people&#39;s machines. Bob logged on to his workstation this morning, and while he&#39;s logged on, Windows keeps his credentials in the machine&#39;s memory, where an admin on that machine can often take them. So the arrow goes from the computer to Bob, as taking over the computer gets you Bob. Bob is also a member of Domain Admins, as he&#39;s one of the people who run the domain. So anyone who gets hold of Amy&#39;s account is four hops from running the whole network, and each of those hops comes from someone doing their job.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=164s" data-seek="164" data-astro-cid-kpaidhwy>2:44</a> BloodHound, which SpecterOps develops, is the tool that made this well known as a graph question. Its collector reads a company&#39;s directory, and each permission becomes a relationship, pointing the way an attacker would move. It was built on Neo4j, which is why its queries are written in Cypher, and it&#39;s what we learn from today. We&#39;re going to use five of its relationship types, and MemberOf goes from an account or a group to the group it&#39;s in. AdminTo goes from an account or a group to a computer it&#39;s an admin on, and HasSession from a computer to someone logged on to it. ForceChangePassword means you can reset someone&#39;s password without knowing the old one, and GenericAll is full control of an object, which on an account means its password too. One of BloodHound&#39;s best-known questions is then a shortest path, from each account to Domain Admins, along any of these types.</p><h3 data-astro-cid-kpaidhwy>Today</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=216s" data-seek="216" data-astro-cid-kpaidhwy>3:36</a> We&#39;re going to get there in four parts, starting from a company that doesn&#39;t exist. A small Python tool makes up a company and writes its directory as facts, as nothing real belongs in a public repository. Our Cypher follows a single relationship type in each part of a pattern, so the graph, the planner and the parser learn to follow several at once, with bars between them, as Neo4j writes it. The explorer gets the company as a second graph, so you can try these queries in your browser, and at the end, we take the defender&#39;s side, and work out which permissions to take away.</p><h3 data-astro-cid-kpaidhwy>A made-up company</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=250s" data-seek="250" data-astro-cid-kpaidhwy>4:10</a> The company comes from a new tool, company, written in Python like the Wikidata one. Its docstring says it writes a made-up company&#39;s Active Directory as facts for sg load, with its people, their groups and their computers. Each relationship says who can take over what, pointing the way an attacker would go. The company and its people come from two lists of names and a seeded random generator, so each run writes an identical company. That matters here, as the facts go in the repository and a test counts on them. Underneath, it says how to run it, from the repository&#39;s root, with the facts file&#39;s path. It imports random, Python&#39;s module of random numbers, and sys, for the path we write to, and the seed is forty-two, like sg embed&#39;s. TEAMS has the five teams and how many people are in each, from eighty in sales and engineering down to twenty in HR, and then come the three that run IT. IT has those three groups, twelve people on the helpdesk, eight IT admins and three domain admins. SERVERS has the domain controller first, DC zero one, the server that holds the directory, then a file server, a database server and a backup server, the ones the IT admins look after. FIRST and LAST are the names, thirty first names and twenty-four last names, which make seven hundred and twenty pairs, plenty for two hundred and seventy-three people. They&#39;re made up, picked to look like a mixed office, and each person gets a first and a last name from them. The company function returns the nodes, each a name and a label, and the relationships, each a start, a type and an end, which is all a fact needs. The groups are Domain Users, which in Active Directory is everyone, then the teams and the IT groups, each a node labelled group, and the servers go in as computers. Sizes puts the teams and the IT groups together, and each person gets a made-up name, a workstation of their own, which they log on to, and their team, inside Domain Users. Everyone is each pair of a first and a last name, and sample picks as many of them as there are people, without repeats. Members keeps each team&#39;s people, and workstations each person&#39;s machine. The loop gives each person a name and a workstation, called W S and its number, in three digits, and adds both as nodes, the person labelled user and the workstation labelled computer. They&#39;re a member of Domain Users and of their team, and their workstation has their session, as they log on to it each day. Engineers are admins on their own workstations, to install their tools, and that&#39;s the first of the habits that make paths. The helpdesk is an admin on each workstation, resets the teams&#39; passwords, and logs on to a few workstations to fix things. So Helpdesk gets AdminTo on each workstation, and ForceChangePassword on everyone in the five teams, though not on the people in IT. Each person on the helpdesk logs on to four workstations, picked at random, and the workstations go through sorted first, as sample needs a sequence, and a dictionary&#39;s values aren&#39;t one. The IT admins look after the servers, and each of them logs on to two. So IT Admins is an admin on the three servers after the domain controller, and each IT admin has a session on two of them, picked at random as well. Domain admins look after the domain controller, so their group is an admin on DC zero one. And in the loop, each domain admin has a session on it, from logging on to look after it. Last come two service accounts, the accounts that programs run as, and each of them got its rights for a reason. The backup&#39;s account runs on each server, and someone put it in Domain Admins, as it copies the domain controller too. The database&#39;s account runs SQL zero one, and Engineering has full control of it, so developers can restart the database when it hangs, without asking IT. So the loop makes the backup&#39;s account an admin on each server, with a session there. Then come its membership of Domain Admins, the database account&#39;s admin rights and session on SQL zero one, and Engineering&#39;s GenericAll on it. Main checks it has the facts file&#39;s path, and makes the company from the seed. It writes a comment at the top of the file, which says what the file is and which tool wrote it, so whoever finds the facts knows where they came from. Then it writes each node with its label, and each relationship as a fact, in the format sg load reads. I made all of this up, and I gave the company a few holes on purpose, for us to find later on.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=514s" data-seek="514" data-astro-cid-kpaidhwy>8:34</a> Running the tool writes the facts file, and git status prints nothing, so the company it made is the one in the repository, line for line. Grep dash o pulls out each relationship&#39;s type, and sort and uniq dash c count them. The five hundred and forty-seven memberships are the biggest share, and there&#39;s a single GenericAll, Engineering&#39;s, on the database&#39;s account. Then sg load reads it into a graph, with five hundred and sixty-one nodes and one thousand five hundred and five relationships, far smaller than the Wikidata graph.</p><h3 data-astro-cid-kpaidhwy>Several types at once</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=547s" data-seek="547" data-astro-cid-kpaidhwy>9:07</a> Let&#39;s ask about one of the engineers, Dina Varga, and T holds the five types, with bars between them, so the query stays readable. The query asks for a shortest path from Dina to Domain Admins, along any of them, and our lexer stops at the first bar, as it&#39;s a character it doesn&#39;t know. With MemberOf on its own, the query runs, and there&#39;s no path at all. Dina&#39;s way in, if there is one, has to go through other kinds of relationship, so MemberOf on its own can&#39;t find it.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=578s" data-seek="578" data-astro-cid-kpaidhwy>9:38</a> The change starts at the bottom, in the graph, where a node&#39;s relationships are followed. In the graph&#39;s header file, Hops takes a vector of types now, where it took a single type. The vector comes as a constant reference, so it isn&#39;t copied on each call. It returns the hops along relationships of any of the types, those that start at the node, those that end at it, or both, the ones out and then the ones in. Neighbours keeps its single type, as the walk and the embeddings ask for one, and it returns the nodes that the hops along that type lead to. Follow, the private function that reads a chain of relationships, takes a vector of tokens. It adds the hops whose type is one of the tokens, out or in, in the order they were added. In graph, Hops starts by turning each type into its token, the small number a relationship&#39;s record keeps in place of the type&#39;s name, and the vector of tokens starts empty. A type without a token isn&#39;t on any relationship, so it&#39;s left out, and when none of them has one, there&#39;s nothing to follow. The loop looks each type up in the store of types and keeps the ones it finds, and with none found, it returns straight away. Then Hops hands them on, to the chain of relationships out of the node and to the chain into it, depending on the direction, as before. Further down, Follow takes the vector of tokens now, and in it, the test on each relationship becomes std find, from the algorithm header, which looks for the record&#39;s token in the vector. A linear search sounds slow, but a pattern has a handful of types, so it&#39;s a few comparisons, and I think a hash set would cost more than it saves. Neighbours puts its type in braces, which makes a vector of one string, and asks Hops.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=685s" data-seek="685" data-astro-cid-kpaidhwy>11:25</a> In the query header file, there are two functions to change, the shortest path from episode twelve and the cheapest path from episode thirteen. The shortest path now follows relationships of any of the types it&#39;s given, and it takes the vector of types as a constant reference, after the two nodes and before the direction. The cheapest path takes them in that spot as well, and a relationship without a weight that&#39;s a whole number of zero or more still isn&#39;t followed, as Dijkstra&#39;s algorithm needs. In query, the functions inside pass the types along, starting with Expand, which takes one side of the search from both ends a hop further, takes the types with its side and the other side, and asks Hops with them. Settle, which settles the cheapest node left in Dijkstra&#39;s algorithm and lowers its neighbours&#39; costs, takes them before the weight&#39;s key, and asks Hops with them too. ShortestPath takes the types, and hands them to Expand, for whichever side has fewer nodes to go on from. CheapestPath takes them too, and hands them to Settle, for whichever side&#39;s next node is cheaper. Nothing else about the searches changes, and I like that, as they count hops, and a hop&#39;s type plays no part in that. In the plan&#39;s header file, the comments on the expand and the shortest path now say any of the step&#39;s types. A step&#39;s text gets empty braces as its default, and a new field, types, goes at the end, for the relationship types an expand or a path follows. The text needs a default, as the expand&#39;s initializer won&#39;t name it anymore, and Emscripten&#39;s newer Clang warns about a designated initializer that leaves out a field without one, as we saw last episode. And the new field goes at the end, as the steps written without names fill their fields in order. In plan, a small function called Types joins a step&#39;s types with bars, with Abseil&#39;s str join, and its comment gives MemberOf bar AdminTo as an example. An expand step gets the pattern&#39;s types, after its direction, and so does a path step, after its weight. Running an expand, the plan asks Hops for the node&#39;s hops along the types, in the step&#39;s direction, and puts each hop&#39;s node in its slot. The shortest and the cheapest path get the step&#39;s types, and EXPLAIN writes them with bars, with a star after them for a path. In the parser&#39;s header file, the type becomes a vector of types, and a relationship of any of them matches. The parser still reads one type, which it pushes on the vector, and the bar comes in the next step. In main, sg path puts its single type in braces. In the path tests, the helper and the calls put braces round their one type as well. Then a new test follows any of its types, from the red fox to the meadow, along EATS and LIVES_IN, following the arrows. The fox eats the rabbit, and the rabbit lives in the meadow, so a path that can take both types gets there, with a relationship of each. The test checks there&#39;s a path, and that it&#39;s the fox, the rabbit and the meadow. The cheapest path&#39;s test puts braces round KNOWS, like the others. In the parser&#39;s tests, the type they check becomes a vector, with EATS in it.</p><h3 data-astro-cid-kpaidhwy>A bar in Cypher</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=870s" data-seek="870" data-astro-cid-kpaidhwy>14:30</a> Now for the bar, and in the lexer&#39;s header file, the comment on symbols gets the bar as its example. In the lexer, the bar joins the list of single characters that make a symbol, so a query with a bar in it gets past the lexer. In the parser, the grammar gives a relationship types, and types are a type followed by any number of bars, each with a type after it. The code reads them in a do while loop, like the one for the return items. It reads a type, and a bar without a type after it fails, saying a relationship type was expected, and where. A bar between two types, as in MemberOf bar AdminTo, matches a relationship of either of them. And the loop goes round again for as long as the next symbol is a bar. The parser&#39;s tests get a new one, reads several types, with a shortest path from Ben to Domain Admins along MemberOf and AdminTo. They check there&#39;s a single relationship, with both types in it, in order, and any number of hops. And a bar followed by a bracket fails at seventeen, where the type should be. In the plan&#39;s tests, a new test checks how EXPLAIN writes several types. On a shortest path from any user to Domain Admins, it writes a label scan for the users, a seek for Domain Admins, and the shortest path between them, with both types and their bar. And a new run test asks for what the rabbit eats and where it lives, along EATS and LIVES_IN at once, and gets the clover and the meadow.</p><h3 data-astro-cid-kpaidhwy>The paths</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=962s" data-seek="962" data-astro-cid-kpaidhwy>16:02</a> We build it again, and with the new tests in, all seventy-one pass. Dina&#39;s query runs this time, with T holding the five types as before, and it prints her path. She&#39;s a member of Engineering, Engineering has full control of svc_sql, the database&#39;s account, which is an admin on SQL zero one, where svc_backup is logged on, and svc_backup is a member of Domain Admins. That&#39;s five hops, from an engineer to the group that runs the network. For all the accounts at once, Q holds the pattern, with u as any node labelled user, in place of Dina. The plan scans the label for the users, seeks Domain Admins in the index, checks its label, and looks for a shortest path from each user, with the five types and their bars. Running it returns a hundred and five rows, so a hundred and five of the two hundred and seventy-five accounts have a path, and it takes under a millisecond.</p><h3 data-astro-cid-kpaidhwy>In the explorer</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1018s" data-seek="1018" data-astro-cid-kpaidhwy>16:58</a> To try this without building anything, the company goes in the explorer, next to the mammals and birds. In the CMake file, the browser build&#39;s module now comes with whichever facts it builds its graph from, and a second preload file packs the company&#39;s facts into the module, beside Wikidata&#39;s. They&#39;re about sixty-eight kilobytes, next to over three megabytes of Wikidata, so the page loads about as fast as before. The api module gets the graphs the page can make, in an object called graphs. Wikidata&#39;s has its facts file and the type its embeddings follow, the parent taxon. The company&#39;s has its own facts, MemberOf for its embeddings, and a query to open on, the shortest paths from each user to Domain Admins, along the five types. The page picks one by its address, from the facts packed beside the module, so it&#39;s Wikidata&#39;s mammals and birds, or with question mark graph equals company, the made-up company&#39;s Active Directory. In the in-page function, a constant called asked reads graph from the address&#39;s search parameters, and a name the list doesn&#39;t have gets Wikidata, so a typo still opens a working page. Build makes that graph from its facts, and the object it returns says which graph it is, and the query it opens on. In app, at the bottom, before the first query runs, when api has a graph, the header&#39;s links show up. The header links to the graphs the page can make, with the one it made marked, and the company&#39;s graph opens on its query. D3 selects the nav, marks it shown, and marks as active the link whose data graph is the page&#39;s graph. Then the company&#39;s query goes in the box, when there&#39;s one. Under sg serve, api has no graph, so neither runs, as the server has a single graph to offer. The page&#39;s index gets the two links, in a nav called graphs, one to the page&#39;s own address, for mammals and birds, and one with the company in it. In the style sheet, the links are for the browser build, as sg serve can&#39;t make a second graph. The nav is hidden until it&#39;s marked shown, then it&#39;s a flex row, pushed to the right of the header. The links are muted, and the active one is chartreuse, the colour of the nodes. The module&#39;s test loads a second module, as a second page would, since each load starts a module with its own memory. It builds the company there, with MemberOf for its embeddings, as the page would. Then it runs the query from each user to Domain Admins, and checks that the answer, each user&#39;s name and the length of their path, counts a hundred and five accounts with a path. Ctest runs it, as it did the first. The README says a relationship can have a few types with bars between them, such as EATS bar LIVES_IN. A new section, a company&#39;s Active Directory, says the facts file is a made-up company&#39;s directory, written by the tool from two lists of names and a seeded random generator. It has two hundred and seventy-five accounts, two hundred and seventy-seven computers and nine groups, joined the way BloodHound draws them, each relationship pointing the way an attacker would go, with MemberOf, AdminTo, HasSession, ForceChangePassword and GenericAll. A shortest path along any of the five, from an account to Domain Admins, is an attack path. Then come the commands, to make the company with the tool, load it into a graph of its own, and ask for each user&#39;s path, with the query we ran a moment ago. And in the browser section, after the address to open, there&#39;s a second one, with question mark graph equals company, for the made-up company&#39;s directory, which opens on its attack paths. It&#39;s on GitHub Pages too, next to the explorer&#39;s own link.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1237s" data-seek="1237" data-astro-cid-kpaidhwy>20:37</a> Built for the browser, and opened with the company in its address, the page makes the company&#39;s graph and runs its query straight away. The header has the two graphs, with the company&#39;s in chartreuse. The status line says a hundred and five rows, in about two milliseconds, in the browser. On the canvas, the engineers make the big cluster, and their lines run down through svc_sql and SQL zero one to svc_backup, and into Domain Admins. Helpdesk sits on the edge of that cluster, and its way down goes through WS two seven one and Ben Bose. Dina&#39;s path is easier to read on its own, so we type her query, the pattern with her name in it, and all five types spelled out, as the page has no T to hold them. It draws her five hops, with the relationships between those nodes. Searching for svc_backup opens its record, with the servers it&#39;s an admin on, its membership of Domain Admins, and its sessions, the arrows coming in from the servers.</p><h3 data-astro-cid-kpaidhwy>Cutting the paths</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1295s" data-seek="1295" data-astro-cid-kpaidhwy>21:35</a> Now the defender&#39;s side, where the question is which permissions to take away. Looking down the paths, the first ones all end with svc_backup&#39;s membership of Domain Admins. Grep dash c counts the lines with it, and ninety of the hundred and five paths go through that relationship. Our Cypher can&#39;t delete anything yet, so grep dash v writes the facts without that line, which is what taking the backup account out of Domain Admins would look like. We load them into a new graph, and ask again, and it&#39;s still a hundred and five. I expected that number to drop a lot, and it didn&#39;t move at all. The backup account&#39;s own path shows why, as it&#39;s an admin on the domain controller, where the domain admins log on. So it can take Ben Bose&#39;s credentials there, and it&#39;s three hops from Domain Admins without being in the group. Keep in mind that anything that&#39;s an admin on a domain controller is as good as a domain admin, whatever groups it&#39;s in.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1351s" data-seek="1351" data-astro-cid-kpaidhwy>22:31</a> The engineers came in through Engineering&#39;s full control of the database&#39;s account, all eighty of them, so the second fix takes that line away as well. In the new graph, the query for each user&#39;s path prints its count at the bottom, and thirty-eight accounts are left with a path, from a hundred and five. Dina is still one of them, though, six hops away now. She&#39;s an admin on her own workstation, and someone from the helpdesk logged on to it to fix something. The helpdesk is an admin on Ben Bose&#39;s workstation, where he logs on with his domain admin account each day. So the next fix would be the usual advice, a separate account for admin work, used on machines kept for admin work.</p><h3 data-astro-cid-kpaidhwy>What&#39;s missing</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1391s" data-seek="1391" data-astro-cid-kpaidhwy>23:11</a> Our version is a vanilla take on what BloodHound does with Neo4j, tried on five hundred and sixty-one nodes, where a real directory can have hundreds of thousands. We counted paths with grep, as our Cypher can&#39;t count, group or sort yet, and asking which relationship most paths go through needs all of those. Shortest path returns one path for each account, where Neo4j&#39;s all shortest paths returns each path of that length, so BloodHound can draw all the ways in at once. We took permissions away by editing the facts and loading them again, as our Cypher can&#39;t delete a relationship. And our company is made up, while a real directory&#39;s data comes from SharpHound, BloodHound&#39;s collector, run with your security team&#39;s say-so on a network you&#39;re responsible for.</p><h3 data-astro-cid-kpaidhwy>Wrap-up</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1437s" data-seek="1437" data-astro-cid-kpaidhwy>23:57</a> smollerGraph can look for attack paths now, on a company that a small Python tool made up, with Cypher that follows several relationship types at once. And the explorer opens that company in your browser, with its query ready to run. I enjoyed the defender&#39;s side the most, as it didn&#39;t go the way I expected. Taking the backup account out of Domain Admins changed nothing, while Engineering&#39;s one right over the database&#39;s account, which looked minor, took the count from a hundred and five to thirty-eight.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1467s" data-seek="1467" data-astro-cid-kpaidhwy>24:27</a> If you&#39;ve run BloodHound at work, I&#39;m curious what its paths turned up, and whether the fix that worked was the one you expected. Tell me in the comments, and subscribe to the channel if you&#39;d like to follow the series. I hope you find this useful, and thanks for watching.</p></div></section></main><aside aria-labelledby="chapters" data-astro-cid-kpaidhwy><div class="mini-slot" data-mini-slot data-astro-cid-kpaidhwy></div><h2 class="section-title" id="chapters" data-astro-cid-kpaidhwy>Chapters</h2><ol class="chapters" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA" data-seek="0" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:00</span><span data-astro-cid-kpaidhwy>Intro</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=46s" data-seek="46" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:46</span><span data-astro-cid-kpaidhwy>Last time</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=81s" data-seek="81" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:21</span><span data-astro-cid-kpaidhwy>Attack paths</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=216s" data-seek="216" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>3:36</span><span data-astro-cid-kpaidhwy>Today</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=249s" data-seek="249" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>4:09</span><span data-astro-cid-kpaidhwy>A made-up company</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=547s" data-seek="547" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>9:07</span><span data-astro-cid-kpaidhwy>Several types at once</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=870s" data-seek="870" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>14:30</span><span data-astro-cid-kpaidhwy>A bar in Cypher</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=961s" data-seek="961" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>16:01</span><span data-astro-cid-kpaidhwy>The paths</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1018s" data-seek="1018" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>16:58</span><span data-astro-cid-kpaidhwy>In the explorer</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1294s" data-seek="1294" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>21:34</span><span data-astro-cid-kpaidhwy>Cutting the paths</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1390s" data-seek="1390" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>23:10</span><span data-astro-cid-kpaidhwy>What&#39;s missing</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=QbQu2bVbqVA&amp;t=1437s" data-seek="1437" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>23:57</span><span data-astro-cid-kpaidhwy>Wrap-up</span></a></li></ol></aside></div><nav class="wrap pager" aria-label="Episodes" data-astro-cid-kpaidhwy><a class="prev" href="/ep018-in-a-browser/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>← Episode 18</span><span data-astro-cid-kpaidhwy>Graph database in a browser</span></a><a class="next" href="/ep020-a-library/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>Episode 20 →</span><span data-astro-cid-kpaidhwy>Packaging a C++ library for CMake FetchContent</span></a></nav><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html>

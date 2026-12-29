@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Property graph storage and WHERE in C++ | smollerGraph</title><meta name="description" content="Properties for smollerGraph's nodes and relationships, in a chain of records on disk, loaded from facts, asked about with WHERE, and shown in the inspector."><link rel="canonical" href="https://smollergraph.github.io/ep009-properties/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="video.episode"><meta property="og:title" content="Property graph storage and WHERE in C++"><meta property="og:description" content="Properties for smollerGraph's nodes and relationships, in a chain of records on disk, loaded from facts, asked about with WHERE, and shown in the inspector."><meta property="og:url" content="https://smollergraph.github.io/ep009-properties/"><meta property="og:locale" content="en_GB"><meta property="og:image" content="https://smollergraph.github.io/thumbs/ep009-properties.796c6e0761.jpg"><meta property="og:image:alt" content="Property graph storage and WHERE in C++ | Building smollerGraph"><meta name="twitter:card" content="summary_large_image"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"Property graph storage and WHERE in C++ | Building smollerGraph","description":"We give smollerGraph's nodes and relationships properties, kept as in Neo4j's record format: a third file of 32-byte records, each with a key, a value and the next property's id, so a node's properties form a chain, like its relationships. The facts we load get properties in braces, read by our Cypher parser, and Cypher gets WHERE, with each filter planned as early as it can run, and RETURN of any property. The UI's inspector shows a node's properties as they're kept on disk, and we check what they cost a walk.","thumbnailUrl":["https://smollergraph.github.io/thumbs/ep009-properties.796c6e0761.jpg"],"uploadDate":"2026-10-24","duration":"PT0H37M48S","embedUrl":"https://www.youtube.com/embed/_mgZeulSdyg","url":"https://www.youtube.com/watch?v=_mgZeulSdyg","hasPart":[{"@type":"Clip","name":"Intro","startOffset":0,"endOffset":52,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg"},{"@type":"Clip","name":"Last time","startOffset":52,"endOffset":87,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=52s"},{"@type":"Clip","name":"Today","startOffset":87,"endOffset":117,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=87s"},{"@type":"Clip","name":"Where properties go","startOffset":117,"endOffset":151,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=117s"},{"@type":"Clip","name":"Property records","startOffset":151,"endOffset":634,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=151s"},{"@type":"Clip","name":"Facts with properties","startOffset":634,"endOffset":974,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=634s"},{"@type":"Clip","name":"Properties on disk","startOffset":974,"endOffset":1041,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=974s"},{"@type":"Clip","name":"WHERE","startOffset":1041,"endOffset":1349,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=1041s"},{"@type":"Clip","name":"Filters and values","startOffset":1349,"endOffset":1838,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=1349s"},{"@type":"Clip","name":"Properties in the UI","startOffset":1838,"endOffset":2129,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=1838s"},{"@type":"Clip","name":"What it costs a walk","startOffset":2129,"endOffset":2163,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=2129s"},{"@type":"Clip","name":"What's missing","startOffset":2163,"endOffset":2214,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=2163s"},{"@type":"Clip","name":"Wrap-up","startOffset":2214,"endOffset":2268,"url":"https://www.youtube.com/watch?v=_mgZeulSdyg&t=2214s"}]}</script><meta property="video:release_date" content="2026-10-24"><meta property="video:duration" content="2269"><meta property="video:tag" content="graph database"><meta property="video:tag" content="property graph"><meta property="video:tag" content="properties"><meta property="video:tag" content="cypher"><meta property="video:tag" content="where clause"><meta property="video:tag" content="query planner"><meta property="video:tag" content="predicate pushdown"><meta property="video:tag" content="storage engine"><meta property="video:tag" content="record format"><meta property="video:tag" content="c++"><meta property="video:tag" content="neo4j"><meta property="video:tag" content="kuzu"><meta property="video:tag" content="database internals"><meta property="video:tag" content="smollergraph"><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.player[data-astro-cid-g2mknjow]{aspect-ratio:16/9;border:1px solid var(--line);box-shadow:8px 8px 0 var(--surface-2);background:#000;position:relative}.player[data-astro-cid-g2mknjow].away:after{content:"In the mini player";font:.85rem var(--font-mono);color:var(--faint);place-items:center;display:grid;position:absolute;inset:0}.screen[data-astro-cid-g2mknjow],.frame[data-astro-cid-g2mknjow]{width:100%;height:100%}.frame[data-astro-cid-g2mknjow]{overflow:hidden}.frame[data-astro-cid-g2mknjow] iframe,.start[data-astro-cid-g2mknjow],.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{border:0;width:100%;height:100%;display:block}.start[data-astro-cid-g2mknjow]{cursor:pointer;background:0 0;padding:0;position:relative}.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{object-fit:cover}.screen[data-astro-cid-g2mknjow].docked{z-index:9;position:fixed}.docked[data-astro-cid-g2mknjow] .frame[data-astro-cid-g2mknjow]{border:1px solid var(--line);box-shadow:6px 6px 0 var(--shadow);background:#000}.screen[data-astro-cid-g2mknjow].corner{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));aspect-ratio:16/9;width:min(58vw,340px);height:auto}.close[data-astro-cid-g2mknjow]{border:1px solid var(--line);background:var(--surface-2);width:26px;height:26px;color:var(--muted);cursor:pointer;padding:0;display:none;position:absolute;top:-12px;right:-12px}.close[data-astro-cid-g2mknjow]:hover{color:var(--ember-2);border-color:var(--ember)}.close[data-astro-cid-g2mknjow] svg{fill:currentColor;width:12px;height:12px;margin:auto;display:block}.docked[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{display:block}.corner[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{right:-6px}.docked[data-astro-cid-g2mknjow] .start[data-astro-cid-g2mknjow] .play{width:55px;height:40px}.start[data-astro-cid-g2mknjow] .play{width:88px;height:64px;color:var(--ember);filter:drop-shadow(6px 6px 0 var(--shadow));transition:color .12s;position:absolute;top:50%;left:50%;translate:-50% -50%}.start[data-astro-cid-g2mknjow]:hover .play,.start[data-astro-cid-g2mknjow]:focus-visible .play{color:var(--ember-2)}.draft[data-astro-cid-g2mknjow]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;padding:24px;display:grid}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]{background:rgb(var(--bg-rgb) / .8);gap:12px;margin:0;padding:20px 28px;display:grid}.draft[data-astro-cid-g2mknjow] .display[data-astro-cid-g2mknjow]{font-size:clamp(2rem,6vw,4rem)}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]>span[data-astro-cid-g2mknjow]:last-child{color:var(--muted);font-family:var(--font-mono);font-size:.85rem}}
+@layer aphrodite{.draft-banner[data-astro-cid-kpaidhwy]{z-index:3;padding:8px var(--gutter);background:var(--ember-2);color:var(--on-ember);font:600 .85rem var(--font-mono);text-align:center;margin:0;position:fixed;inset:auto 0 0}.muted[data-astro-cid-kpaidhwy]{color:var(--muted)}.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:48px;margin-top:40px;display:grid}main[data-astro-cid-kpaidhwy]{min-width:0}main[data-astro-cid-kpaidhwy]>section[data-astro-cid-kpaidhwy]{margin-top:56px}.description[data-astro-cid-kpaidhwy]{margin:32px 0 0;font-size:1.05rem}.topics[data-astro-cid-kpaidhwy]{margin:16px 0 0}aside[data-astro-cid-kpaidhwy]{--top:calc(var(--bar-h,0px) + 24px);top:var(--top);max-height:calc(100vh - var(--top) - 24px);flex-direction:column;transition:top .2s,max-height .2s;display:flex;position:sticky}html:has(.bar.away:not(:focus-within)) aside[data-astro-cid-kpaidhwy]{--top:24px}@media (prefers-reduced-motion:reduce){aside[data-astro-cid-kpaidhwy]{transition:none}}.mini-slot[data-astro-cid-kpaidhwy]{aspect-ratio:16/9;flex-shrink:0;margin-bottom:32px;display:none}@media (width>=901px){html.mini-docked .mini-slot[data-astro-cid-kpaidhwy]{display:block}}.time[data-astro-cid-kpaidhwy]{font-family:var(--font-mono);color:var(--ember-2);font-variant-numeric:tabular-nums;font-size:.85rem;text-decoration:none}a[data-astro-cid-kpaidhwy].time:hover{text-decoration:underline}.chapters[data-astro-cid-kpaidhwy]{overscroll-behavior:contain;scrollbar-width:thin;border-left:3px solid var(--line);min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{color:var(--text);grid-template-columns:4.5em 1fr;gap:8px;padding:7px 12px;line-height:1.4;text-decoration:none;display:grid}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{background:var(--surface);box-shadow:-3px 0 0 var(--ember)}.chapters[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{padding-top:1px}.steps[data-astro-cid-kpaidhwy]{border-top:1px solid var(--line);margin:20px 0 0;padding:0;list-style:none}.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{border-bottom:1px solid var(--line);grid-template-columns:4.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 16px;padding:12px 0;display:grid}.step[data-astro-cid-kpaidhwy]{flex-wrap:wrap;align-items:baseline;gap:4px 14px;display:flex}.step[data-astro-cid-kpaidhwy] code[data-astro-cid-kpaidhwy]{color:var(--code)}.links[data-astro-cid-kpaidhwy]{gap:14px;font-size:.95rem;display:flex}.transcript[data-astro-cid-kpaidhwy] h3[data-astro-cid-kpaidhwy]{margin:36px 0 12px;font-size:1.15rem}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy]{color:var(--prose);margin:0 0 16px}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{margin-right:6px}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr 1fr;gap:24px;margin-top:72px;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{background:var(--surface);border:1px solid var(--line);color:var(--text);gap:4px;padding:18px 20px;text-decoration:none;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{border-color:var(--ember)}.next[data-astro-cid-kpaidhwy]{text-align:right}@media (width<=900px){.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr);gap:40px}aside[data-astro-cid-kpaidhwy]{grid-row:2;max-height:none;position:static}main[data-astro-cid-kpaidhwy]{display:contents}main[data-astro-cid-kpaidhwy]>.player{grid-row:1}}@media (width<=600px){.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{grid-template-columns:4em minmax(0,1fr)}.links[data-astro-cid-kpaidhwy]{grid-column:2}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr}}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><p class="kicker"><a href="/episodes/">Episodes</a><span>Episode 09</span><span>38 min</span><a href="https://www.youtube.com/watch?v=_mgZeulSdyg">Watch on YouTube</a></p><h1>Property graph storage and WHERE in C++</h1><p class="about">Properties for smollerGraph&#39;s nodes and relationships, in a chain of records on disk, loaded from facts, asked about with WHERE, and shown in the inspector.</p></header><div class="wrap layout" data-astro-cid-kpaidhwy><main data-astro-cid-kpaidhwy><div class="player" data-player="_mgZeulSdyg" data-title="Property graph storage and WHERE in C++ | Building smollerGraph" data-astro-cid-g2mknjow><div class="screen" data-astro-cid-g2mknjow><div class="frame" data-astro-cid-g2mknjow><button type="button" class="start" aria-label="Play Property graph storage and WHERE in C++ | Building smollerGraph" data-astro-cid-g2mknjow><img src="/thumbs/ep009-properties.796c6e0761.webp" class="astro-g2mknjow" alt="" width="1280" height="720" data-astro-cid-g2mknjow><svg class="play" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="22" height="16" fill="currentColor"></rect><path d="M8 4h2v8h-2zM10 5h2v6h-2zM12 6h2v4h-2zM14 7h2v2h-2z" fill="var(--on-ember)"></path></svg></button></div><button type="button" class="close" aria-label="Close the mini player" data-astro-cid-g2mknjow><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></div></div><script type="module">var e=`https://www.youtube-nocookie.com`,t=document.querySelector(`[data-player]`),n=t?.querySelector(`.screen`),r=t?.querySelector(`.frame`);if(t&&n&&r){let i=document.querySelector(`[data-mini-slot]`),a=(t,n,r=[])=>t.contentWindow?.postMessage(JSON.stringify({event:`command`,func:n,args:r}),e),o=!0,s=!1,c=!1,l=``,u=()=>{if(!s)return;let e=i?.getClientRects().length?i.getBoundingClientRect():null,t=e?`${e.left},${e.top},${e.width},${e.height}`:`corner`;t!==l&&(l=t,n.classList.toggle(`corner`,!e),e?Object.assign(n.style,{left:`${e.left}px`,top:`${e.top}px`,width:`${e.width}px`,height:`${e.height}px`}):n.removeAttribute(`style`)),requestAnimationFrame(u)},d=e=>{s=e,l=``,document.documentElement.classList.toggle(`mini-docked`,e),t.classList.toggle(`away`,e),n.classList.toggle(`docked`,e),e?requestAnimationFrame(u):(n.classList.remove(`corner`),n.removeAttribute(`style`))},f=()=>{let e=!o&&!c;e!==s&&d(e)},p=n=>{let i=r.querySelector(`iframe`);if(i){a(i,`seekTo`,[n,!0]),a(i,`playVideo`);return}let o=document.createElement(`iframe`),s=new URLSearchParams({autoplay:`1`,enablejsapi:`1`,rel:`0`,start:String(Math.floor(n))});o.src=`${e}/embed/${t.dataset.player}?${s}`,o.title=t.dataset.title??``,o.allow=`autoplay; encrypted-media; picture-in-picture; fullscreen`,o.allowFullscreen=!0,r.replaceChildren(o)};t.dataset.follow!==`no`&&new IntersectionObserver(([e])=>{o=e.intersectionRatio>=.5||e.boundingClientRect.top>0,o&&(c=!1),f()},{threshold:[0,.5,1]}).observe(t),t.querySelector(`.start`)?.addEventListener(`click`,()=>p(0)),n.querySelector(`.close`)?.addEventListener(`click`,()=>{let e=r.querySelector(`iframe`);e&&a(e,`pauseVideo`),c=!0,f()}),document.addEventListener(`click`,e=>{let t=e.target.closest(`a[data-seek]`);!t||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),c=!1,p(Number(t.dataset.seek)),f())})}</script><p class="description" data-astro-cid-kpaidhwy>We give smollerGraph&#39;s nodes and relationships properties, kept as in Neo4j&#39;s record format: a third file of 32-byte records, each with a key, a value and the next property&#39;s id, so a node&#39;s properties form a chain, like its relationships. The facts we load get properties in braces, read by our Cypher parser, and Cypher gets WHERE, with each filter planned as early as it can run, and RETURN of any property. The UI&#39;s inspector shows a node&#39;s properties as they&#39;re kept on disk, and we check what they cost a walk.</p><p class="topics muted" data-astro-cid-kpaidhwy>Topics: <a href="/episodes/?topic=storage-and-indexes" data-astro-cid-kpaidhwy>Storage and indexes</a>, <a href="/episodes/?topic=cypher" data-astro-cid-kpaidhwy>Cypher</a></p><section aria-labelledby="code" data-astro-cid-kpaidhwy><h2 class="section-title" id="code" data-astro-cid-kpaidhwy>The code</h2><p class="muted" data-astro-cid-kpaidhwy>Each step on screen is a tag in <a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-kpaidhwy>the database&#39;s repository</a>. The code at the end of the episode is <a href="https://github.com/smollerGraph/smollerGraph/tree/ep009/end" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep009/end</code></a>.</p><ol class="steps" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=187s" data-seek="187" data-astro-cid-kpaidhwy>3:07</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep009/step-1</code><span class="muted" data-astro-cid-kpaidhwy>Property records</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep009/step-1" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep008/end...ep009/step-1" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=634s" data-seek="634" data-astro-cid-kpaidhwy>10:34</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep009/step-2</code><span class="muted" data-astro-cid-kpaidhwy>Facts with properties</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep009/step-2" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep009/step-1...ep009/step-2" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=1084s" data-seek="1084" data-astro-cid-kpaidhwy>18:04</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep009/step-3</code><span class="muted" data-astro-cid-kpaidhwy>WHERE</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep009/step-3" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep009/step-2...ep009/step-3" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=1838s" data-seek="1838" data-astro-cid-kpaidhwy>30:38</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep009/step-4</code><span class="muted" data-astro-cid-kpaidhwy>Properties in the UI</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep009/step-4" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep009/step-3...ep009/step-4" data-astro-cid-kpaidhwy>Changes</a></span></li></ol></section><section aria-labelledby="transcript" data-astro-cid-kpaidhwy><div class="transcript" data-astro-cid-kpaidhwy><h2 class="section-title" id="transcript" data-astro-cid-kpaidhwy>Transcript</h2><h3 data-astro-cid-kpaidhwy>Intro</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg" data-seek="0" data-astro-cid-kpaidhwy>0:00</a> Hello and welcome back to episode nine, where we&#39;re going to give smollerGraph&#39;s nodes and relationships properties, such as a weight or a diet, and ask about a node&#39;s in Cypher, with WHERE. Let&#39;s begin with a quick look at where we&#39;re going to be by the end of the episode.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=15s" data-seek="15" data-astro-cid-kpaidhwy>0:15</a> By the end, the page is going to answer questions about properties. This one asks which animals eat something under a kilo, with WHERE, and returns its weight too. The red fox and the tawny owl both eat the field mouse, at about twenty-five grams. And clicking the fox opens its record, with each of its properties in a record of its own on disk, in a chain.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=38s" data-seek="38" data-astro-cid-kpaidhwy>0:38</a> On the website of the series, you can find more information about the project. The code is open source on GitHub, tagged at each step of each episode, so that you can follow along, and each episode has a page here, with its chapters and its code.</p><h3 data-astro-cid-kpaidhwy>Last time</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=53s" data-seek="53" data-astro-cid-kpaidhwy>0:53</a> Now, before we get to today&#39;s work, let&#39;s quickly go over what we did last time. We put it on a VPS I rent, a server with Docker on it, and deploy dot sh sent our committed code to it over SSH, where Docker Compose built it and ran it. Caddy serves the page, and passes the API&#39;s requests on to sg serve, so the page answers from the server&#39;s address. But a node in our graph is a name and its relationships, with no other facts about it, so there isn&#39;t much on that server worth keeping yet. Today, our nodes and relationships get properties, such as a weight or a diet.</p><h3 data-astro-cid-kpaidhwy>Today</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=87s" data-seek="87" data-astro-cid-kpaidhwy>1:27</a> Today, we go from the bytes on disk up to the query, as we&#39;ve done before. Properties get a file of records of their own, and each node and relationship points at the first of a chain of them. The facts we load get properties in braces, written as in Cypher. Then Cypher gets WHERE, and RETURN gets a node&#39;s other properties as well as its name. And the page&#39;s inspector shows a node&#39;s properties as they&#39;re kept on disk. All right, let&#39;s get started with how Neo4j and Kùzu keep their properties.</p><h3 data-astro-cid-kpaidhwy>Where properties go</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=118s" data-seek="118" data-astro-cid-kpaidhwy>1:58</a> In episode one, we saw that Neo4j and Kùzu go about keeping properties in two different ways. Neo4j&#39;s record format gives a node the id of its first property record, and each property record points at the next, so a node&#39;s properties form a chain, like its relationships. Kùzu keeps each property in a column of its own, so a query that compares weights reads the weights, and skips the rest. Our nodes and relationships are records already, which point at their chains, so we&#39;re going to follow Neo4j, and add a chain of property records to each of them.</p><h3 data-astro-cid-kpaidhwy>Property records</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=152s" data-seek="152" data-astro-cid-kpaidhwy>2:32</a> Here&#39;s how the red fox is going to look on disk. Its record keeps its name and its first relationship, and gains the id of its first property. That id takes four of the bytes the name had, so a record stays thirty-two bytes, and a name can be twenty-three bytes long. The id leads to a property record, with a key, diet, and a value, the string omnivore, then the id of the next property, its legs, and then its weight, at the end of the chain. The relationships keep their chain, and a relationship gets a first property of its own, for facts about the relationship, such as where it came from.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=187s" data-seek="187" data-astro-cid-kpaidhwy>3:07</a> In graph dot h, we include variant, the standard library&#39;s type that holds one of a few types at a time, for a value that&#39;s a number or a string. A property id is a thirty-two-bit number, like the ids of nodes and relationships. The end of a property chain is all ones, as it is for relationships, so the comment over the two of them covers both now. The node record gives four bytes of its name, which is twenty-four bytes now, to the id of its first property, and its comment says so. The relationship record gives four bytes of its type, down to sixteen, and gets a first property after its next relationship. Value type is an enum class with a byte underneath, as it&#39;s going to sit in the record, and a value is an integer or a string. The property record has a key of up to eleven bytes and its zero, the value&#39;s type, fifteen bytes for the value, and the id of the next property. Its comment says how they fit together: a property points at the next property of the node or relationship it belongs to, so their properties form a chain too. A whole number takes the first eight bytes of the value, and a string runs to its zero. Twelve, one, fifteen and four make thirty-two, which a static assert checks, as it does for the other two records, so a page holds a hundred and twenty-eight of each. Thirty-two divides a page of four kibibytes with nothing left, so no bytes at the end of a page go to waste, in any of the three files. Then Value, a variant of a sixty-four-bit integer and a string, which is what the graph hands out, as its comment says. A property is a key and a value, and Value of reads the value a property record holds, back out of its bytes. The graph&#39;s comment says it keeps three files of records now. K max key is the longest key that fits, worked out from the record&#39;s field with size of, as the name and the type are, less one for the zero at the end. Eleven bytes is room for a key such as weight_g. The comment over it covers the two limits: the longest key and string that fit in a property&#39;s record. K max string is the string&#39;s, fourteen bytes, which is room for a word such as omnivore, and that&#39;s what our animals need. Flush writes the properties&#39; pages too, and Add relationship returns the new relationship&#39;s id now, so whoever adds one can set its properties. Set property sets a property of a node, and set relationship property sets one of a relationship, replacing a value the key had. The comment says how long a key and a string can be, and that a node&#39;s name isn&#39;t a key to set, as it&#39;s in the record already. Find property returns a node&#39;s property, if it has one, and its comment adds that the name is a property too, so a query can ask for it like any other. That way, a query doesn&#39;t have to know which property lives in the node&#39;s record, and which in the chain. Properties and relationship properties list the ones in the chain, without the name, in the order they were first set, for whoever wants all of them at once. The property accessor reads a property record by its id, as node and relationship do, for code that wants the record as it&#39;s kept. The page counts add the properties&#39; file, so sg load counts its pages too. In the private part, Set sets a key in a chain, given the chain&#39;s first id by reference, so it can change which record comes first. Its comment says that a key the chain doesn&#39;t have yet gets a record of its own, at the front. Chain reads a chain into a list, and the properties&#39; record file goes between the relationships and the names. In graph dot c c, Encode goes in the unnamed namespace, and puts a value in a property record. Get if asks the variant for a pointer to its number, which is null when it holds a string. For a number, the type is integer, the value&#39;s bytes are zeroed, and mem copy puts the number&#39;s eight bytes at the front. Otherwise, the type is string, and Copy field, from episode two, copies the string in with its zero. Zeroing the value first means the bytes after a number are zeros, and not left over from an earlier value, which keeps the file easy to read with xxd. The comment over Encode says why the type goes in too: so the value can be read back. Value of does that, outside the namespace: an integer&#39;s eight bytes are copied out into a number, and a string is read up to its zero. The constructor opens a temporary file for the properties, between the relationships and the names, and Open opens the folder&#39;s properties file, so a folder holds four files now, with the index&#39;s. As before, each file opens if the one before it did, and the first error is the one that&#39;s returned. Add node starts a node with no property, and so does Add relationship, which returns the new relationship&#39;s id, the new head of the node&#39;s chain. Set property reads the node&#39;s record, sets the key in its chain, and writes the record back, as the first property&#39;s id may have changed. Set relationship property does that for a relationship&#39;s record. The two share Set, which works on whichever chain it&#39;s given. Set walks the chain from its first id, reading each record through the buffer pool, as Neighbours does for a node&#39;s relationships. When a record has the key, its value is replaced where it is, and written back, so setting a key twice doesn&#39;t make two records. Otherwise, a new record gets the key and the value, points at the old first property, and becomes the first, once the walk reaches the end without a match. The comment says that&#39;s how a relationship joins its chain too. So a new key costs a walk down the chain, then two writes, one for the new property and one for its owner. Find property reads the node&#39;s record, and for the key name, it returns the name from the record, so the name is a property to a query, without a record of its own. Otherwise, it walks the chain until a key matches, and returns its value, or nullopt when the node doesn&#39;t have it. Reading a property is a walk down a short chain, a record at a time, much like following a node&#39;s relationships. Properties and relationship properties both read a chain from their record&#39;s first property. Chain walks it from the first id, collecting each key and value, which Value of reads out of each record, then reverses the list. Its comment says why: the chain is newest first, and callers get them oldest first, in the order they were first set. The name index&#39;s comment says its names can be longer than a node&#39;s now. In graph test dot c c, keeps properties in a chain adds the red fox, and gives it a weight of five thousand grams, then a diet, omnivore, then a new weight, six thousand. The comment says what that checks: setting a key again replaces its value, in the record it already has, so there&#39;s no second weight further down the chain. Find property gives the new weight, the name from the record, and no value for legs, which the fox doesn&#39;t have. There are two properties, not three, with the weight first, as it was set first. Then a relationship, the fox eating the rabbit, gets its source, Wikipedia, as in episode one, and relationship properties has to give it back. And keeps its records in a folder gives the rabbit four legs before the graph closes. It checks they&#39;re there once the graph opens again, so the properties file is written to the folder, and read back from it. And the inspector&#39;s test sees the node record&#39;s new bytes, which end in all ones, for no first property.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=620s" data-seek="620" data-astro-cid-kpaidhwy>10:20</a> Let&#39;s build it, with the property records, and run all of the tests, from episode one on, the new test among them. All thirty-eight of them pass, and the old ones still find their nodes and walk their chains, with four bytes less for each name.</p><h3 data-astro-cid-kpaidhwy>Facts with properties</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=635s" data-seek="635" data-astro-cid-kpaidhwy>10:35</a> Our facts are written as Cypher patterns, so their properties are going to be written as Cypher writes them, in braces, and the parser from episode seven can read them. In parser dot h, we include the graph, for Value and Property. Parse properties reads properties in braces, such as legs four and diet omnivore, as its comment says, with a string or a whole number for each key. In parser dot c c, we include cstdint, for a sixty-four-bit integer. In the parser class, parse properties alone is a second way in, next to parse query. It reads the properties, then checks that there&#39;s no token left after them, and its comment says what it&#39;s for: properties on their own, as the facts we load have them. Parse query stays the way in for a whole query, and in the next step, it reads its braces this way too. Then parse properties reads an opening brace, and in a do while loop, a key, which has to be a word, a colon, and a value. Each property goes on the list, for as long as a comma follows it. Last comes the closing brace, and over it, its line of grammar: braces around a key, a colon and a value, with commas between them. A value can&#39;t be a word or a list, which keeps our subset small, and the facts we load don&#39;t need either. Parse value takes a string as it is. Otherwise, from chars reads a number into a sixty-four-bit integer, as we did for hops. A token that isn&#39;t a number, or a number too big for it, fails, saying it expected a string or a whole number. Its line of grammar says a value is a string or a number. At the bottom, the parse properties function lexes the text, hands the tokens to a parser, and returns the properties, or the error, as Parse does for a query. In facts dot h, a node on its own, such as the rabbit, can be a fact now, and nodes and relationships can have properties in braces, as the comment says. In facts dot c c, we include utility, for move, and vector, then Abseil&#39;s status or, and our parser. Loading facts leans on the parser now, as the braces are Cypher, and a second reader for them would mean two sets of rules to keep in step. In an unnamed namespace, a part is a node or a relationship type in a fact, with the properties in braces after it, as its comment says, such as the red fox with four legs. Its text is a string view, a view into the line, so the name isn&#39;t copied until the graph keeps it. Read part reads one into part, which it fills in. Its comment says it returns false when it can&#39;t, and that the braces are written as in Cypher, so our parser reads them. The text and the properties have to fit in their records. Read part starts the part from the whole text and no properties, and when the text has a space and an opening brace, what comes from the brace on goes to parse properties. The text before the brace is the name or the type. A part that&#39;s empty, longer than max, or holds a bracket isn&#39;t one we can keep, as a bracket in a name would make the line hard to split, so it returns false. Then each property has to fit in a property record. Get if gives the value&#39;s string, when it is one. A key can be up to k max key long, a string up to k max string, and no key can be called name. The comment inside says why: a node&#39;s name is in its record, so it isn&#39;t a property to set. When all of that holds, Read part returns true, with the part filled in. Add with properties adds a node, and sets each of its properties on it. In load facts, a line still has to start and end with a bracket, or it&#39;s an error straight away. Then text is a view of the line without its first and last characters, which is what&#39;s inside the first and the last bracket, as its comment says. Then it looks for the relationship&#39;s two ends, as before. The comment says what a fact can be: a node on its own, or a node, a relationship and a node. With no relationship in it, there&#39;s one part to read, a node. With both ends of a relationship, in order, there are three: two nodes, and a type between them, read one after the other until one of them fails. If the parts weren&#39;t read, the line is the error, as before. Then the first node is added, with its properties, and for a node on its own, that&#39;s the line done. Otherwise, the second node is added, then the relationship between them, and its properties are set on the id that Add relationship returns. In graph test dot c c, reads properties in braces loads two facts. The first is the fox on its own, with its legs and its diet, and the second is the fox eating the rabbit, with a source on the relationship and legs on the rabbit. Then it checks three of them: the fox&#39;s diet, the rabbit&#39;s legs, and the source on relationship zero, the first one added. Each check reads the value back through the graph, from the records the loader wrote. Stops at a line that is not a fact checks three lines now, in a loop, with a fresh graph for each. Each line&#39;s error has to be invalid argument, with the line as its message, so sg load can say which line it couldn&#39;t read. The comment lists the three: a line that isn&#39;t a pattern, a value that&#39;s a word and not a string or a number, and a name set as a property. And the animals get properties, at the top of their file. Each of the four animals has a line of its own, with a rough weight in grams for an adult, its legs and its diet, which the comment at the top says. The fox weighs about six kilos, the rabbit two, the owl half a kilo, and the field mouse twenty-five grams. The fox and the field mouse eat plants and animals, the rabbit eats plants, and the owl eats animals. The fox eating the rabbit gets its source, Wikipedia, as it had in Neo4j in episode one.</p><h3 data-astro-cid-kpaidhwy>Properties on disk</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=975s" data-seek="975" data-astro-cid-kpaidhwy>16:15</a> Let&#39;s build it, with properties in the facts this time, and run the tests, which check the facts&#39; braces now. All thirty-nine of them pass, the old ones and the new one. We load the animals, with their properties this time, and the folder has a fourth file, properties, two pages long: a header, and a page of thirteen records. So let&#39;s look at that page with xxd. Dash s skips the header&#39;s four thousand and ninety-six bytes, and dash l shows the first hundred and twenty-eight, four records. Record zero is the fox&#39;s weight, with its key, weight_g, padded to twelve bytes, then a zero byte for an integer, and seventy and seventeen in hex, which is six thousand, with its lowest byte first. Its next property is all ones, as it&#39;s the end of the chain. Record one is the fox&#39;s legs, four, which points back at record zero. Record two is its diet, with a one for a string, and then omnivore, and its next property is one, so the fox&#39;s chain goes from its diet to its legs and its weight, newest first. The fourth record is the rabbit&#39;s weight, which ends the rabbit&#39;s chain, as it was set first.</p><h3 data-astro-cid-kpaidhwy>WHERE</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=1041s" data-seek="1041" data-astro-cid-kpaidhwy>17:21</a> Now for the query side, and a plan for a query with a WHERE, which asks what the two-legged animals eat, when it weighs under a kilo. The start has no name, so the plan scans each node into slot a. The WHERE says a&#39;s legs have to be two, and that filter can run as soon as a has a slot, before the expand, so the nodes it drops aren&#39;t expanded at all. Then the expand follows EATS to b, and the filter on b&#39;s weight comes after it, as b has no slot before then. And last, the names in slots a and b come back, a row for each match. Real planners move filters as early as they can go too, and call it pushing a predicate down.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=1085s" data-seek="1085" data-astro-cid-kpaidhwy>18:05</a> A comparison needs an equals sign, and less than or equal and the like, which are two characters each. In lexer dot h, the comment on a symbol says it can be a comparison now, such as less than or equal. In lexer dot c c, before the one-character symbols, Lex looks at the next two characters. Less than or equal, greater than or equal, and less than greater than, which is Cypher&#39;s not equal, each become a symbol, as the comment says: two characters that make one comparison. Then equals joins the one-character symbols, for a comparison that&#39;s a single character. Its new test, reads comparisons, lexes a WHERE with greater than or equal, AND, and not equal. Lex returns the tokens, and Describe writes them as one string, as in the other test. Each comparison has to be a token of its own, and not two. In parser dot h, a node pattern has properties now, in place of a name, as the name is a property like the others. The comment says its variable and its properties are both optional. A property lookup is a variable&#39;s property, such as a dot name, or b dot weight_g. A comparison is what WHERE holds: a property, an operator, which is one of the six its comment lists, and a value. Its operator is kept as the text of its symbol, which is how a plan is going to show it. The example in the query&#39;s comment gets a WHERE, and the query gets a list of comparisons, where, which are joined by AND, so a row has to pass them all. Returns becomes a list of lookups, the properties returned, in order. With those three, a query says what to match, which rows to keep, and what to give back. In parser dot c c, we include algorithm, for find, and iterator, for begin and end, which work on a plain array as they do on a vector. K operators is an array of six string views, which point at text the program holds already, without copying it. C++ works out the array&#39;s length from its six values. Its comment says what they are: the operators a comparison in WHERE can have, which are Cypher&#39;s six written as symbols. Find, from algorithm, is going to look a symbol up in it. The grammar over parse query changes, as its first line ends after the pattern now. A WHERE comes next, of comparisons joined by AND, and RETURN lists lookups now. In parse query, WHERE is optional, as it is in Cypher. When it&#39;s there, a do while loop reads a comparison, with parse comparison, and pushes it onto the query&#39;s where. It reads another after each AND, until there&#39;s no AND left. Then returns reads lookups, in place of variables, each of them a variable and a key. The old code that read a name in braces goes, and the grammar over parse node says a node has optional properties now, in place of a name. Parse node reads a node&#39;s properties with parse properties, from the facts, when there&#39;s an opening brace. So a node can match any property now, with its name among them. Parse comparison reads a lookup first, the property to compare. Then comes an operator, which has to be a symbol that find comes across in k operators, and anything else fails, saying it expected a comparison. Then comes the value, read with parse value, as the facts&#39; values are. Parse lookup reads a variable, a dot and a key, each of which has to be there, and its grammar is variable dot key. And Expect word goes, as no part of the grammar expects the word name any more. In parser test dot c c, reads a pattern finds the start&#39;s name among its properties now, as a string value, and the third node has no properties. It checks the returned lookups too, the second of which is c and name. Reads where and properties parses a start with two legs, which is a number, and a WHERE with a weight under a thousand and a diet that isn&#39;t herbivore. Both comparisons are on b, joined by AND, and the start&#39;s legs are a property in braces. The start&#39;s legs come back as a number, two, as the lexer reads digits as a number token. It checks what the WHERE holds: two entries, the first one&#39;s key and operator, and the second one&#39;s value, a string. And it checks the second returned lookup, b&#39;s weight, which is a property other than the name. The last test, says what it expected, gets a fourth error: a WHERE with the word is in place of an operator, which fails at the word is, twenty-three characters in.</p><h3 data-astro-cid-kpaidhwy>Filters and values</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=1349s" data-seek="1349" data-astro-cid-kpaidhwy>22:29</a> In plan dot h, we include optional, for a value that may be missing. A filter compares a property now: its comment says it keeps the rows whose node in slot from has a property, named text, that compares with value as op says. Op and value are new fields, a filter&#39;s operator, equals by default, and the value it compares with, as their comment says. Giving them defaults keeps the other steps&#39; lines short, as a seek or an expand has no use for them. The plan gets the keys of the properties it returns, next to their slots, and the comment over the two says so. A slot and a key together say which property of which node goes in a column. Plan query&#39;s comment adds the variables a WHERE compares to its errors, as a WHERE can name a variable that the pattern doesn&#39;t have. A cell is a value a query returns, together with the node it&#39;s a property of, and its comment says what a node without the property gives: Cypher&#39;s null, which is no value. So the cell&#39;s node is an id, for the page to fill in the node a value came from, and the value is optional. A result&#39;s rows are rows of cells, and Value text writes a value as sg query prints it, a number in digits, and a string as it is. In plan dot c c, we include compare, for C++20&#39;s three-way comparison, cstdint, for a sixty-four-bit integer, and variant, for get if. In the unnamed namespace, Add filter goes, as filters come from more places now, and Literal writes a value as Cypher does, as its comment says. A string goes in quotes, with str cat, and a number goes through Value text, for EXPLAIN, so a plan reads the way the query was written. Name of returns the name a node of the pattern gives, if it gives one, which the index can find, as its comment says. It looks through the node&#39;s properties for the key name, with a string for its value. A name that&#39;s a number can&#39;t be in the index, so a start like that is scanned. Add filters adds the filters on a node of the pattern. It takes the whole query, for its WHERE, then the node, its slot, whether the plan found the node with a seek, and the plan to add to. Each of the node&#39;s properties becomes an equals filter, on its key and its value. After a seek, the name has been found already, so the name is skipped. A node without a variable can&#39;t be named in a WHERE, so for those, that&#39;s all. Then, for a node with a variable, each comparison in WHERE on that variable becomes a filter, with its key, its operator and its value. The comment over it says when that happens: once the node has a slot. The filters come as early as they can, so the rows they drop are expanded no further. Compare decides whether a property compares with a value as the operator says, and it&#39;s where Cypher&#39;s rules for a missing value come in. When there&#39;s no property, Compare returns false, as null keeps no row. When its value holds another type than the value it&#39;s compared with, the two aren&#39;t equal, so not equals is true, and the rest are false. Otherwise, C++20&#39;s three-way comparison, the operator that looks like a spaceship, compares the two in one go. Here both variants hold one type, so it compares their values, and gives an ordering, less, equal or greater, which each operator checks against zero. The comment over Compare says the rule: a missing property is Cypher&#39;s null, which no comparison keeps, and values of different types, such as a string and a number, aren&#39;t equal, and have no order. Value text, outside the namespace, writes a number with str cat, and returns a string as it is, for EXPLAIN and for sg query to print. In plan query, each comparison in WHERE has to name a variable of the pattern, which none of checks, or it&#39;s an error, as it is for a returned variable that isn&#39;t there. The start&#39;s name comes from Name of, and when there is one, the plan starts with a seek, as before. Then come the start&#39;s filters, with seek telling Add filters whether the seek has matched the name already. After each node&#39;s expands come its filters, so a filter on b comes after the expand that reaches b, and before any expand that leaves it. And each returned lookup finds the slot of its variable, which the lookup holds now, for the error message too, then adds its key to the plan&#39;s keys, and its column is the variable, a dot and the key. In Run, a filter finds the row&#39;s property with Find property, and keeps the row when Compare says so. A filter on the name reads the node&#39;s record and no more, and any other property walks the node&#39;s chain. So a filter on a name is the cheapest, and a scan with a filter on another property reads the chain of each node in the graph. After the last step, the result is made from what&#39;s left. The set that DISTINCT uses to remember what it&#39;s seen holds lists of values now, in place of lists of node ids, and the lines that copied each row&#39;s node ids go. Then each row makes a cell for each column, with the node from the column&#39;s slot, and that node&#39;s property, found with the column&#39;s key. The values go in a list of their own too, which is what DISTINCT compares. The comment says DISTINCT keeps the first of the rows that return equal values now, as two nodes can share a diet. In Explain, a filter is written as the slot&#39;s property, the operator and the literal, the way a WHERE is. Add filters is where a WHERE moves ahead of the expands, as its filters go in as soon as their node has a slot. In plan test dot c c, the meadow&#39;s filter, in the test from episode seven, reads p dot name equals Meadow now, as EXPLAIN writes each filter as a comparison. The meadow&#39;s test is the one that scans, as its start has no name, and its filter on p comes after the expand that reaches p. Filters a node as soon as it has a slot plans a two-legged start, with a WHERE on both of its nodes. The query matches a start with two legs, along EATS, to b, and returns b&#39;s name. B&#39;s comparison is written first, so the order of the filters has to come from the planner, and not from the query. The plan scans, and filters a&#39;s legs and then a&#39;s weight before the expand, and b&#39;s diet after it. Refuses variables it cannot plan adds a WHERE on a missing variable, and the Answers helper goes through the cells of each row, writing a cell&#39;s value with Value text, or null when it has none. The run test&#39;s animals get weights and diets, on lines of their own: the red fox, the rabbit, the field mouse and the tawny owl. Returns distinct rows asks for the diets of the animals that eat, omnivore, herbivore and carnivore, once each. Its comment says why that&#39;s a test of values: the fox and the field mouse are both omnivores. And filters and returns properties asks who eats something under a thousand grams. That&#39;s the fox and the owl, with the field mouse. Then what the rabbit eats is the clover, with a null weight, as the comment says the clover has none. A missing property comes back as null in a RETURN, where a filter on it would have dropped the row. In main dot c c, the table&#39;s rows are rows of cells now. Sg query prints each cell&#39;s value with Value text, or null when there isn&#39;t one. It takes a reference to the value first, so clang-tidy can see that it&#39;s checked before it&#39;s read. In api dot c c, the JSON for the page takes the node from each cell, so the page goes on showing names as it did.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=1793s" data-seek="1793" data-astro-cid-kpaidhwy>29:53</a> Let&#39;s build it, with WHERE in the parser and the planner, and run the tests, the four new ones among them. All forty-three of them pass, from the lexer&#39;s to the planner&#39;s. With the animals loaded, let&#39;s ask what the red fox eats, and how much each of those weighs. The rabbit weighs about two thousand grams, and the field mouse twenty-five. With EXPLAIN in front, the query from our plan asks what two-legged animals eat when it weighs under a kilo. It filters on the legs straight after the scan, before the expand, as we drew it. Then we run it, without EXPLAIN, and it&#39;s the tawny owl, which eats the field mouse. And the mammals&#39; diets, with DISTINCT, come back once each, omnivore and herbivore.</p><h3 data-astro-cid-kpaidhwy>Properties in the UI</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=1839s" data-seek="1839" data-astro-cid-kpaidhwy>30:39</a> Last comes the page, starting with what sg serve sends it. In api dot h, Node JSON&#39;s comment grows, as the inspector is going to show more of the record. It adds each relationship&#39;s properties, and the node&#39;s chain of properties, newest first, each with where it&#39;s kept. And Query JSON&#39;s comment says it answers with each value and the id of its node, in place of a name, as a column can hold any property now. In api dot c c, we include variant. Value JSON writes a value as JSON, as its comment says. A missing one is null, and a number goes in as it is, which JavaScript reads without losing precision up to about nine quadrillion, far above any weight in grams we&#39;re going to keep. A string goes through Json string, in quotes. Properties JSON writes a list of properties as a JSON object, with a field for each key. An object suits a relationship&#39;s few properties, which the page goes through key by key, and writes in braces. In Node JSON, each relationship in the chain gets its properties, as an object, between its type and the node it goes to. Relationship properties reads them from the relationship&#39;s own chain. Then, after the relationships, the JSON goes on with an array for the node&#39;s properties. A loop walks the node&#39;s chain of properties, from its first property, the way the relationships&#39; loop walks theirs, so the two lists sit side by side in the JSON. For each record, it reads the record through the graph&#39;s property accessor, and puts a comma before each record but the first. Then it writes the record&#39;s id, its key, its value through Value of, and its page and offset, through Where, from episode four. The comment over the loop says what it writes: the properties&#39; chain, newest first too, each record with where it&#39;s kept. In Query JSON, each cell is its node&#39;s id and its value, through Value JSON. In api test dot c c, shows where a record and its chains are kept gives the fox&#39;s meal a source, and the fox four legs. The record&#39;s bytes end with the fox&#39;s first property, one, as the relationship&#39;s source is property zero, which the comment explains. The relationships carry their properties, and the node&#39;s properties list its legs, at offset thirty-two. Answers with rows or a plan returns the rabbit&#39;s name and legs, and the fox&#39;s legs, which are null, as the comment says the fox has no legs property here. In index dot html, the inspector gets a heading and a list for the properties, newest first, above the relationships, as a node&#39;s own facts read best before what it&#39;s connected to. Both lists get a class, so the script can tell them apart. In graph dot js, the comment over the click handler gets longer, as the inspector shows more than it did in episode four, where it showed the record, its bytes and its relationships. Clicking a node shows its record as sg keeps it on disk: where it is, its bytes, and its chain of properties, which is the new part of the comment. The server sends that chain now, newest first, with each record&#39;s page and offset. Then comes its chain of relationships, which light up in the graph too, as before. Then two helpers come before inspect, for writing values. Literal writes a value as Cypher does, as its comment says: a string in quotes, and a number as it is. Braces writes a relationship&#39;s properties in braces, the way a pattern does, or nothing when it has none, which its comment says too. Object entries turns the object into a list of keys with their values, and each of them becomes the key, a colon and the value. In inspect, the properties list gets a line for each property record, with its key and its value, then its id, page and offset, as the relationships have. The relationships list is selected by its class now, and each relationship&#39;s line gets its properties in braces after its type. And in the results table, each cell shows its value, or null. And the README says what the page shows now.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=2086s" data-seek="2086" data-astro-cid-kpaidhwy>34:46</a> Back in the browser, here&#39;s the page at the end of the episode, with the animals laid out as before. Clicking the red fox opens its record, and under its bytes come its properties, newest first. Its diet is property two, then its legs and its weight, at offsets sixty-four, thirty-two and zero of page one. In its relationships, the one where it eats the rabbit has its source, Wikipedia, in braces. The tawny owl&#39;s chain starts at property eleven, its diet, as its line came last of the four animals. And let&#39;s ask who lives in the forest, with their weights and their diets. It&#39;s the fox, at six thousand grams, which eats plants and animals, and the owl, at five hundred grams, which eats animals.</p><h3 data-astro-cid-kpaidhwy>What it costs a walk</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=2129s" data-seek="2129" data-astro-cid-kpaidhwy>35:29</a> Our records are still thirty-two bytes, so a walk should cost what it did, but let&#39;s measure it. On last episode&#39;s code, we load a million relationships from episode three, and time two-hop walks from a thousand people. The median walk takes about six point five microseconds.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=2146s" data-seek="2146" data-astro-cid-kpaidhwy>35:46</a> Then on this episode&#39;s code, where the folder has a properties file, which is empty, as these people have no properties. The walks read the node and relationship records they read before, and the median takes about six point zero microseconds, close to what it was, as the walk does just the work it did before.</p><h3 data-astro-cid-kpaidhwy>What&#39;s missing</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=2163s" data-seek="2163" data-astro-cid-kpaidhwy>36:03</a> Our properties leave a fair amount out, and some of it is worth knowing about. A value is a whole number or a string that fits in fifteen bytes with its zero, so there are no decimals yet, and Neo4j keeps a longer string in records of its own, chained from the property. Nodes have no labels yet, such as Animal or Plant, which a Cypher pattern uses to say what kind of node it wants. A query that starts from a property scans each node, as our index holds names alone, and is used for a name in braces and nowhere else. And properties come from the facts we load, as our Cypher can&#39;t set them yet, nor read a relationship&#39;s. A graph that&#39;s written to needs to survive a crash part way through a write, which is what a write-ahead log is for. Next time, nodes get labels, for a much bigger graph, from Wikidata.</p><h3 data-astro-cid-kpaidhwy>Wrap-up</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=2214s" data-seek="2214" data-astro-cid-kpaidhwy>36:54</a> So, today smollerGraph got properties, from the bytes on disk up to Cypher. A node or a relationship points at a chain of property records, in a file of their own, with a key and a value in each thirty-two-byte record. The facts we load have properties in braces, which our Cypher parser reads. Cypher has WHERE now, with each filter planned as soon as its node has a slot, and RETURN gives any property of a node. And the page shows a node&#39;s chain of properties, with where each is kept on disk, next to its relationships.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=2249s" data-seek="2249" data-astro-cid-kpaidhwy>37:29</a> This is going to be an evolving project, so I&#39;d love to hear from you. Let me know in the comments which properties you&#39;d give the animals, and if you&#39;d like to follow along, subscribe to the channel. I hope you find this useful, and thanks for watching.</p></div></section></main><aside aria-labelledby="chapters" data-astro-cid-kpaidhwy><div class="mini-slot" data-mini-slot data-astro-cid-kpaidhwy></div><h2 class="section-title" id="chapters" data-astro-cid-kpaidhwy>Chapters</h2><ol class="chapters" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg" data-seek="0" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:00</span><span data-astro-cid-kpaidhwy>Intro</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=52s" data-seek="52" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:52</span><span data-astro-cid-kpaidhwy>Last time</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=87s" data-seek="87" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:27</span><span data-astro-cid-kpaidhwy>Today</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=117s" data-seek="117" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:57</span><span data-astro-cid-kpaidhwy>Where properties go</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=151s" data-seek="151" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>2:31</span><span data-astro-cid-kpaidhwy>Property records</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=634s" data-seek="634" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>10:34</span><span data-astro-cid-kpaidhwy>Facts with properties</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=974s" data-seek="974" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>16:14</span><span data-astro-cid-kpaidhwy>Properties on disk</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=1041s" data-seek="1041" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>17:21</span><span data-astro-cid-kpaidhwy>WHERE</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=1349s" data-seek="1349" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>22:29</span><span data-astro-cid-kpaidhwy>Filters and values</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=1838s" data-seek="1838" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>30:38</span><span data-astro-cid-kpaidhwy>Properties in the UI</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=2129s" data-seek="2129" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>35:29</span><span data-astro-cid-kpaidhwy>What it costs a walk</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=2163s" data-seek="2163" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>36:03</span><span data-astro-cid-kpaidhwy>What&#39;s missing</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=_mgZeulSdyg&amp;t=2214s" data-seek="2214" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>36:54</span><span data-astro-cid-kpaidhwy>Wrap-up</span></a></li></ol></aside></div><nav class="wrap pager" aria-label="Episodes" data-astro-cid-kpaidhwy><a class="prev" href="/ep008-deploy/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>← Episode 8</span><span data-astro-cid-kpaidhwy>Deploying a graph database to a VPS with Docker</span></a><a class="next" href="/ep010-a-real-graph/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>Episode 10 →</span><span data-astro-cid-kpaidhwy>Canvas vs SVG for drawing a Wikidata graph</span></a></nav><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html>

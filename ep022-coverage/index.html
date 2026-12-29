@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en-GB" data-astro-cid-hkbrpulz><head><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-573RVZSQ"></script><script>window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Test coverage in C++ with Clang and llvm-cov | smollerGraph</title><meta name="description" content="Which of smollerGraph's code its tests run, measured with Clang's source-based coverage, the tests that were missing for sg, its server and the library, two bugs they found, and a report published with the API docs."><link rel="canonical" href="https://smollergraph.github.io/ep022-coverage/"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="smollerGraph" href="/rss.xml"><link rel="sitemap" href="/sitemap.xml"><meta name="theme-color" content="#0a0f0e"><meta property="og:site_name" content="smollerGraph"><meta property="og:type" content="video.episode"><meta property="og:title" content="Test coverage in C++ with Clang and llvm-cov"><meta property="og:description" content="Which of smollerGraph's code its tests run, measured with Clang's source-based coverage, the tests that were missing for sg, its server and the library, two bugs they found, and a report published with the API docs."><meta property="og:url" content="https://smollergraph.github.io/ep022-coverage/"><meta property="og:locale" content="en_GB"><meta property="og:image" content="https://smollergraph.github.io/thumbs/ep022-coverage.45e16345f5.jpg"><meta property="og:image:alt" content="Test coverage in C++ with Clang and llvm-cov | Building smollerGraph"><meta name="twitter:card" content="summary_large_image"><style>:root{--bg:#0a0f0e;--bg-rgb:10 15 14;--surface:#0e1513;--surface-2:#121c19;--line:#182521;--shadow:#1f302b;--text:#e6ede2;--heading:#f1f5ee;--prose:#d6ddd3;--muted:#a2aba2;--faint:#7d8780;--ember:#c8f169;--ember-2:#ff8c6b;--on-ember:#0e1513;--code:#C8F169;--font-display:"JetBrains Mono", var(--font-ui);--font-ui:"Inter", -apple-system, 'Helvetica Neue', sans-serif;--font-mono:"JetBrains Mono", Menlo, monospace;--font-hand:"Caveat", 'Comic Sans MS', cursive}</style><style>/* The pages of the series in the look of the docs, which have the rest of the website
+   (docs/assets/stylesheets/theme.css in the database's repository, whose colors these are). Light or dark is the
+   reader's choice there (site/components/Brand.astro), and the bar is dark in both. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8f3;
+  --bg-rgb: 246 248 243;
+  --surface: #fcfdfa;
+  --surface-2: #e8efe3;
+  --line: #dae3d5;
+  --edge: #c9d5c4;
+  --shadow: transparent;
+  --text: #2a3932;
+  --prose: #2a3932;
+  --heading: #0f1a16;
+  --title: #0f1a16;
+  --muted: #55665d;
+  --faint: #6b7c73;
+  --ember: #41700c;
+  --ember-2: #c4472a;
+  --on-ember: #f6f8f3;
+  --code: #41700c;
+  --mark: rgb(119 170 34 / 0.17);
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-title: 'JetBrains Mono', Menlo, monospace;
+  --font-display: var(--font-title);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The bar, the player and the buttons, the same in both. */
+  --night: #0a0f0e;
+  --night-edge: #1f302b;
+  --lime: #c8f169;
+  --moss: #3a5f4f;
+  --button-bg: var(--lime);
+  --button-fg: #0a0f0e;
+  --button-hover: #d9fb86;
+  --button-shadow: #3a5f4f;
+  --button-2-bg: #3a5f4f;
+  --button-2-fg: #eaffc4;
+  --button-2-hover: #467260;
+  --button-2-shadow: #1c3029;
+  --search-radius: 8px;
+  --max: 1368px;
+  --gutter: 24px;
+  --bar: 60px;
+}
+:root[data-scheme='dark'],
+.bar,
+body > .foot {
+  color-scheme: dark;
+  --bg: #0a0f0e;
+  --bg-rgb: 10 15 14;
+  --surface: #0e1513;
+  --surface-2: #15201c;
+  --line: #1f302b;
+  --edge: #2b4239;
+  --text: #cdd6cb;
+  --prose: #cdd6cb;
+  --heading: #f1f5ee;
+  --title: #f1f5ee;
+  --muted: #a3aea3;
+  --faint: #84918a;
+  --ember: #d3f58a;
+  --ember-2: #ff8c6b;
+  --on-ember: #0a0f0e;
+  --code: #c8f169;
+  --mark: rgb(58 95 79 / 0.5);
+}
+
+body {
+  padding-top: var(--bar);
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+/* ─── The bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--night-edge);
+  background: var(--night);
+}
+/* It stays, as the docs' does. */
+.bar.away:not(:focus-within) {
+  transform: none;
+}
+html:has(.bar.away:not(:focus-within)) aside {
+  --top: calc(var(--bar) + 24px) !important;
+}
+.bar-inner {
+  max-width: none;
+  height: 100%;
+  padding-block: 0;
+  gap: 32px;
+  justify-content: flex-start;
+}
+/* The name as a Cypher node, in round brackets. */
+.brand {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  color: var(--heading);
+}
+.brand:hover {
+  color: var(--heading);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: #ff8c6b;
+}
+/* The name leads home. */
+.bar nav a[href='/'] {
+  display: none;
+}
+.bar nav a {
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar nav a:hover {
+  color: var(--heading);
+}
+.search {
+  order: 2;
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+}
+.search input {
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.search input:hover {
+  border-color: var(--moss);
+}
+.search input:focus {
+  border-color: var(--lime);
+}
+.search-form .glass {
+  fill: var(--muted);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.results {
+  left: auto;
+  right: 0;
+  width: 420px;
+  box-shadow: 0 18px 44px -18px rgb(0 0 0 / 0.75);
+}
+.scheme {
+  order: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-inline: -16px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--heading);
+  cursor: pointer;
+}
+.scheme:hover {
+  background: var(--surface-2);
+}
+.scheme svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-scheme='dark'] .scheme .to-dark,
+:root:not([data-scheme='dark']) .scheme .to-light {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bar nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-self: stretch;
+    gap: 24px;
+  }
+  .bar nav a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-bottom: -1px;
+    border-block: 2px solid transparent;
+  }
+  .bar nav a[aria-current] {
+    border-bottom-color: var(--lime);
+    color: var(--heading);
+  }
+  .bar nav .icon-link:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+/* The links fold into the menu where the docs' do. */
+@media (max-width: 1219px) {
+  .bar-inner {
+    gap: 12px;
+  }
+  .search-open {
+    display: grid;
+    margin-left: auto;
+  }
+  .search {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--gutter);
+    align-items: center;
+    background: var(--bg);
+  }
+  .search-form {
+    flex: 1;
+    gap: 4px;
+  }
+  .search-close {
+    display: grid;
+  }
+  .results {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+  .scheme {
+    order: 1;
+    margin-inline: 0;
+  }
+  .menu {
+    order: 2;
+    display: grid;
+    margin: 0 -10px 0 0;
+  }
+  .bar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px var(--gutter) 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar.open nav {
+    display: flex;
+  }
+  .bar nav a {
+    padding-block: 11px;
+    font-size: 1.05rem;
+    color: var(--heading);
+  }
+  .bar nav a + a {
+    border-top: 1px solid var(--line);
+  }
+  .icon-label {
+    display: inline;
+  }
+}
+
+/* ─── Titles and text ─────────────────────────────────────────────────────── */
+
+.page-title {
+  padding-top: clamp(44px, 5vw, 64px);
+}
+.page-title h1 {
+  max-width: 24em;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-title h1:only-child {
+  font-family: var(--font-title);
+  color: var(--title);
+}
+.page-title .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.page-title .about {
+  max-width: 46em;
+  margin: 14px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.hero.field {
+  padding-block: clamp(44px, 5vw, 64px) 0;
+  border: 0;
+  background: none;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--title);
+}
+.transcript h3 {
+  font-size: 1.25rem;
+}
+/* Links in text on a patch of ink. */
+.lede a,
+.description a,
+.step + .links a,
+main section > .muted a {
+  color: var(--ember);
+}
+
+/* ─── Episodes ────────────────────────────────────────────────────────────── */
+
+.topics-nav .topics a {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.topics-nav .topics a:hover {
+  border-color: var(--ember);
+}
+.topics-nav .topics a[aria-current] {
+  border-color: var(--moss);
+  background: var(--moss);
+  color: #eaffc4;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.order button {
+  padding: 6px 14px;
+}
+/* A card is its picture and its words on the page, as on the home page. */
+.card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.card:hover,
+.card:focus-within {
+  transform: none;
+}
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.card:hover .link,
+.card .link:focus-visible {
+  color: var(--ember);
+}
+.card .body {
+  padding: 12px 0 8px;
+  gap: 6px;
+}
+.card .foot {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.card .foot,
+.card .foot * {
+  color: var(--muted);
+}
+
+.player {
+  border: 0;
+  box-shadow: none;
+}
+.start .play {
+  color: var(--lime);
+  filter: none;
+}
+.start:hover .play,
+.start:focus-visible .play {
+  color: #d9fb86;
+}
+.chapters {
+  border-left: 1px solid var(--edge);
+}
+.chapters a:hover {
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--ember);
+}
+.time {
+  color: var(--ember);
+}
+.pager a {
+  border-radius: 6px;
+}
+
+/* ─── The foot ────────────────────────────────────────────────────────────── */
+
+body > .foot {
+  border-top: 0;
+  background: var(--night);
+}
+.foot-h {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"Test coverage in C++ with Clang and llvm-cov | Building smollerGraph","description":"Which of smollerGraph's code do its tests run? Clang's source-based coverage counts each line and branch the tests run, and llvm-cov turns the counts into a report. The first one says 79.5% of our lines, with sg, the program a release ships, at zero. sg gets tests that run it as a person would, through a small CMake script that checks what it prints and its exit code, and one of them finds a bug, an empty graph made for a folder that isn't there. The server becomes a class that a test can start on a free port and stop, and the release workflow, run by hand, shows a busy port that Windows lets a second server take. Tests for WHERE's comparisons, the planner's errors and Dijkstra's stale queue entries take it to 96%. The report is published with the API docs, in their look, with the coverage at the end of each of the 22 episodes, and a badge for the README.","thumbnailUrl":["https://smollergraph.github.io/thumbs/ep022-coverage.45e16345f5.jpg"],"uploadDate":"2026-11-25","duration":"PT0H28M19S","embedUrl":"https://www.youtube.com/embed/KEgUvZpN4J4","url":"https://www.youtube.com/watch?v=KEgUvZpN4J4","hasPart":[{"@type":"Clip","name":"Intro","startOffset":0,"endOffset":38,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4"},{"@type":"Clip","name":"Last time","startOffset":38,"endOffset":60,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4&t=38s"},{"@type":"Clip","name":"What coverage is","startOffset":60,"endOffset":89,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4&t=60s"},{"@type":"Clip","name":"Measuring it","startOffset":89,"endOffset":339,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4&t=89s"},{"@type":"Clip","name":"Tests for sg","startOffset":339,"endOffset":663,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4&t=339s"},{"@type":"Clip","name":"A server a test can stop","startOffset":663,"endOffset":972,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4&t=663s"},{"@type":"Clip","name":"Windows disagrees","startOffset":972,"endOffset":1033,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4&t=972s"},{"@type":"Clip","name":"The library's red lines","startOffset":1033,"endOffset":1279,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4&t=1033s"},{"@type":"Clip","name":"A report with the docs","startOffset":1279,"endOffset":1519,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4&t=1279s"},{"@type":"Clip","name":"A record and a badge","startOffset":1519,"endOffset":1611,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4&t=1519s"},{"@type":"Clip","name":"What's left","startOffset":1611,"endOffset":1648,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4&t=1611s"},{"@type":"Clip","name":"Wrap-up","startOffset":1648,"endOffset":1699,"url":"https://www.youtube.com/watch?v=KEgUvZpN4J4&t=1648s"}]}</script><meta property="video:release_date" content="2026-11-25"><meta property="video:duration" content="1699"><meta property="video:tag" content="test coverage"><meta property="video:tag" content="code coverage"><meta property="video:tag" content="llvm-cov"><meta property="video:tag" content="clang"><meta property="video:tag" content="source-based coverage"><meta property="video:tag" content="llvm-profdata"><meta property="video:tag" content="ctest"><meta property="video:tag" content="cmake"><meta property="video:tag" content="googletest"><meta property="video:tag" content="c++ testing"><meta property="video:tag" content="github pages"><meta property="video:tag" content="so_reuseaddr"><meta property="video:tag" content="windows"><meta property="video:tag" content="graph database"><meta property="video:tag" content="smollergraph"><link rel="stylesheet" href="/_astro/Base.BjaMn3kM.css"><style>@layer aphrodite{.player[data-astro-cid-g2mknjow]{aspect-ratio:16/9;border:1px solid var(--line);box-shadow:8px 8px 0 var(--surface-2);background:#000;position:relative}.player[data-astro-cid-g2mknjow].away:after{content:"In the mini player";font:.85rem var(--font-mono);color:var(--faint);place-items:center;display:grid;position:absolute;inset:0}.screen[data-astro-cid-g2mknjow],.frame[data-astro-cid-g2mknjow]{width:100%;height:100%}.frame[data-astro-cid-g2mknjow]{overflow:hidden}.frame[data-astro-cid-g2mknjow] iframe,.start[data-astro-cid-g2mknjow],.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{border:0;width:100%;height:100%;display:block}.start[data-astro-cid-g2mknjow]{cursor:pointer;background:0 0;padding:0;position:relative}.start[data-astro-cid-g2mknjow] img[data-astro-cid-g2mknjow]{object-fit:cover}.screen[data-astro-cid-g2mknjow].docked{z-index:9;position:fixed}.docked[data-astro-cid-g2mknjow] .frame[data-astro-cid-g2mknjow]{border:1px solid var(--line);box-shadow:6px 6px 0 var(--shadow);background:#000}.screen[data-astro-cid-g2mknjow].corner{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));aspect-ratio:16/9;width:min(58vw,340px);height:auto}.close[data-astro-cid-g2mknjow]{border:1px solid var(--line);background:var(--surface-2);width:26px;height:26px;color:var(--muted);cursor:pointer;padding:0;display:none;position:absolute;top:-12px;right:-12px}.close[data-astro-cid-g2mknjow]:hover{color:var(--ember-2);border-color:var(--ember)}.close[data-astro-cid-g2mknjow] svg{fill:currentColor;width:12px;height:12px;margin:auto;display:block}.docked[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{display:block}.corner[data-astro-cid-g2mknjow] .close[data-astro-cid-g2mknjow]{right:-6px}.docked[data-astro-cid-g2mknjow] .start[data-astro-cid-g2mknjow] .play{width:55px;height:40px}.start[data-astro-cid-g2mknjow] .play{width:88px;height:64px;color:var(--ember);filter:drop-shadow(6px 6px 0 var(--shadow));transition:color .12s;position:absolute;top:50%;left:50%;translate:-50% -50%}.start[data-astro-cid-g2mknjow]:hover .play,.start[data-astro-cid-g2mknjow]:focus-visible .play{color:var(--ember-2)}.draft[data-astro-cid-g2mknjow]{text-align:center;background:var(--bg) var(--field) center / cover;place-items:center;padding:24px;display:grid}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]{background:rgb(var(--bg-rgb) / .8);gap:12px;margin:0;padding:20px 28px;display:grid}.draft[data-astro-cid-g2mknjow] .display[data-astro-cid-g2mknjow]{font-size:clamp(2rem,6vw,4rem)}.draft[data-astro-cid-g2mknjow] p[data-astro-cid-g2mknjow]>span[data-astro-cid-g2mknjow]:last-child{color:var(--muted);font-family:var(--font-mono);font-size:.85rem}}
+@layer aphrodite{.draft-banner[data-astro-cid-kpaidhwy]{z-index:3;padding:8px var(--gutter);background:var(--ember-2);color:var(--on-ember);font:600 .85rem var(--font-mono);text-align:center;margin:0;position:fixed;inset:auto 0 0}.muted[data-astro-cid-kpaidhwy]{color:var(--muted)}.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:48px;margin-top:40px;display:grid}main[data-astro-cid-kpaidhwy]{min-width:0}main[data-astro-cid-kpaidhwy]>section[data-astro-cid-kpaidhwy]{margin-top:56px}.description[data-astro-cid-kpaidhwy]{margin:32px 0 0;font-size:1.05rem}.topics[data-astro-cid-kpaidhwy]{margin:16px 0 0}aside[data-astro-cid-kpaidhwy]{--top:calc(var(--bar-h,0px) + 24px);top:var(--top);max-height:calc(100vh - var(--top) - 24px);flex-direction:column;transition:top .2s,max-height .2s;display:flex;position:sticky}html:has(.bar.away:not(:focus-within)) aside[data-astro-cid-kpaidhwy]{--top:24px}@media (prefers-reduced-motion:reduce){aside[data-astro-cid-kpaidhwy]{transition:none}}.mini-slot[data-astro-cid-kpaidhwy]{aspect-ratio:16/9;flex-shrink:0;margin-bottom:32px;display:none}@media (width>=901px){html.mini-docked .mini-slot[data-astro-cid-kpaidhwy]{display:block}}.time[data-astro-cid-kpaidhwy]{font-family:var(--font-mono);color:var(--ember-2);font-variant-numeric:tabular-nums;font-size:.85rem;text-decoration:none}a[data-astro-cid-kpaidhwy].time:hover{text-decoration:underline}.chapters[data-astro-cid-kpaidhwy]{overscroll-behavior:contain;scrollbar-width:thin;border-left:3px solid var(--line);min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{color:var(--text);grid-template-columns:4.5em 1fr;gap:8px;padding:7px 12px;line-height:1.4;text-decoration:none;display:grid}.chapters[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{background:var(--surface);box-shadow:-3px 0 0 var(--ember)}.chapters[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{padding-top:1px}.steps[data-astro-cid-kpaidhwy]{border-top:1px solid var(--line);margin:20px 0 0;padding:0;list-style:none}.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{border-bottom:1px solid var(--line);grid-template-columns:4.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 16px;padding:12px 0;display:grid}.step[data-astro-cid-kpaidhwy]{flex-wrap:wrap;align-items:baseline;gap:4px 14px;display:flex}.step[data-astro-cid-kpaidhwy] code[data-astro-cid-kpaidhwy]{color:var(--code)}.links[data-astro-cid-kpaidhwy]{gap:14px;font-size:.95rem;display:flex}.transcript[data-astro-cid-kpaidhwy] h3[data-astro-cid-kpaidhwy]{margin:36px 0 12px;font-size:1.15rem}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy]{color:var(--prose);margin:0 0 16px}.transcript[data-astro-cid-kpaidhwy] p[data-astro-cid-kpaidhwy] .time[data-astro-cid-kpaidhwy]{margin-right:6px}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr 1fr;gap:24px;margin-top:72px;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]{background:var(--surface);border:1px solid var(--line);color:var(--text);gap:4px;padding:18px 20px;text-decoration:none;display:grid}.pager[data-astro-cid-kpaidhwy] a[data-astro-cid-kpaidhwy]:hover{border-color:var(--ember)}.next[data-astro-cid-kpaidhwy]{text-align:right}@media (width<=900px){.layout[data-astro-cid-kpaidhwy]{grid-template-columns:minmax(0,1fr);gap:40px}aside[data-astro-cid-kpaidhwy]{grid-row:2;max-height:none;position:static}main[data-astro-cid-kpaidhwy]{display:contents}main[data-astro-cid-kpaidhwy]>.player{grid-row:1}}@media (width<=600px){.steps[data-astro-cid-kpaidhwy] li[data-astro-cid-kpaidhwy]{grid-template-columns:4em minmax(0,1fr)}.links[data-astro-cid-kpaidhwy]{grid-column:2}.pager[data-astro-cid-kpaidhwy]{grid-template-columns:1fr}}}
+</style></head><body data-astro-cid-hkbrpulz><header class="bar" data-astro-cid-hkbrpulz><div class="wrap bar-inner" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script><script type="module">var e=document.documentElement,t=document.querySelector(`.bar-inner`);if(t){let n=document.createElement(`button`);n.type=`button`,n.className=`scheme`;let r=()=>{let t=e.dataset.scheme===`dark`?`light`:`dark`;n.title=`Switch to ${t}`,n.setAttribute(`aria-label`,n.title)};n.innerHTML=`<svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,n.addEventListener(`click`,()=>{let t=e.dataset.scheme!==`dark`;e.dataset.scheme=t?`dark`:`light`,localStorage.setItem(`/.__palette`,JSON.stringify({index:+!!t,color:{media:`(prefers-color-scheme: ${t?`dark`:`light`})`,scheme:t?`slate`:`default`,primary:`custom`,accent:`custom`}})),r()}),r(),t.append(n)}</script></a><div class="search" data-search data-astro-cid-hkbrpulz><form class="search-form" id="site-search" role="search" action="/" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg><input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-astro-cid-hkbrpulz><button type="button" class="search-close" aria-label="Close the search" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></form><ul class="results" id="search-results" role="listbox" aria-label="Episodes" hidden data-astro-cid-hkbrpulz></ul></div><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="site-search" data-astro-cid-hkbrpulz><svg class="glass" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M2 0h3v1h-3zM1 1h1v1h-1zM5 1h1v1h-1zM0 2h1v3h-1zM6 2h1v3h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3zM6 6h1v1h-1zM7 7h1v1h-1z" data-astro-cid-hkbrpulz></path></svg></button><button type="button" class="menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-astro-cid-hkbrpulz><svg class="open-icon" viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M0 0h8v1h-8zM0 3h8v1h-8zM0 6h8v1h-8z" data-astro-cid-hkbrpulz></path></svg><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button><nav id="site-nav" aria-label="Site" data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a><a href="/how-it-works/" data-astro-cid-hkbrpulz>Guide</a><a href="/deploying/" data-astro-cid-hkbrpulz>Operations</a><a href="/decisions/" data-astro-cid-hkbrpulz>Decisions</a><a href="/api/" data-astro-cid-hkbrpulz>API</a><a href="/explorer/" data-astro-cid-hkbrpulz>Explorer</a><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a><a href="/about/" data-astro-cid-hkbrpulz>About</a><a class="icon-link" href="https://www.youtube.com/@adrian-m-nenu" aria-label="YouTube" title="YouTube" data-astro-cid-hkbrpulz><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>YouTube</span></a><a class="icon-link" href="https://github.com/smollerGraph/smollerGraph" aria-label="Code" title="Code" data-astro-cid-hkbrpulz><svg viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-hkbrpulz><path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8z" data-astro-cid-hkbrpulz></path></svg><span class="icon-label" data-astro-cid-hkbrpulz>Code</span></a></nav></div></header><header class="wrap page-title"><p class="kicker"><a href="/episodes/">Episodes</a><span>Episode 22</span><span>28 min</span><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4">Watch on YouTube</a></p><h1>Test coverage in C++ with Clang and llvm-cov</h1><p class="about">Which of smollerGraph&#39;s code its tests run, measured with Clang&#39;s source-based coverage, the tests that were missing for sg, its server and the library, two bugs they found, and a report published with the API docs.</p></header><div class="wrap layout" data-astro-cid-kpaidhwy><main data-astro-cid-kpaidhwy><div class="player" data-player="KEgUvZpN4J4" data-title="Test coverage in C++ with Clang and llvm-cov | Building smollerGraph" data-astro-cid-g2mknjow><div class="screen" data-astro-cid-g2mknjow><div class="frame" data-astro-cid-g2mknjow><button type="button" class="start" aria-label="Play Test coverage in C++ with Clang and llvm-cov | Building smollerGraph" data-astro-cid-g2mknjow><img src="/thumbs/ep022-coverage.45e16345f5.webp" class="astro-g2mknjow" alt="" width="1280" height="720" data-astro-cid-g2mknjow><svg class="play" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="22" height="16" fill="currentColor"></rect><path d="M8 4h2v8h-2zM10 5h2v6h-2zM12 6h2v4h-2zM14 7h2v2h-2z" fill="var(--on-ember)"></path></svg></button></div><button type="button" class="close" aria-label="Close the mini player" data-astro-cid-g2mknjow><svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 2h1v1h-1zM3 3h2v2h-2zM5 2h1v1h-1zM6 1h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1z"></path></svg></button></div></div><script type="module">var e=`https://www.youtube-nocookie.com`,t=document.querySelector(`[data-player]`),n=t?.querySelector(`.screen`),r=t?.querySelector(`.frame`);if(t&&n&&r){let i=document.querySelector(`[data-mini-slot]`),a=(t,n,r=[])=>t.contentWindow?.postMessage(JSON.stringify({event:`command`,func:n,args:r}),e),o=!0,s=!1,c=!1,l=``,u=()=>{if(!s)return;let e=i?.getClientRects().length?i.getBoundingClientRect():null,t=e?`${e.left},${e.top},${e.width},${e.height}`:`corner`;t!==l&&(l=t,n.classList.toggle(`corner`,!e),e?Object.assign(n.style,{left:`${e.left}px`,top:`${e.top}px`,width:`${e.width}px`,height:`${e.height}px`}):n.removeAttribute(`style`)),requestAnimationFrame(u)},d=e=>{s=e,l=``,document.documentElement.classList.toggle(`mini-docked`,e),t.classList.toggle(`away`,e),n.classList.toggle(`docked`,e),e?requestAnimationFrame(u):(n.classList.remove(`corner`),n.removeAttribute(`style`))},f=()=>{let e=!o&&!c;e!==s&&d(e)},p=n=>{let i=r.querySelector(`iframe`);if(i){a(i,`seekTo`,[n,!0]),a(i,`playVideo`);return}let o=document.createElement(`iframe`),s=new URLSearchParams({autoplay:`1`,enablejsapi:`1`,rel:`0`,start:String(Math.floor(n))});o.src=`${e}/embed/${t.dataset.player}?${s}`,o.title=t.dataset.title??``,o.allow=`autoplay; encrypted-media; picture-in-picture; fullscreen`,o.allowFullscreen=!0,r.replaceChildren(o)};t.dataset.follow!==`no`&&new IntersectionObserver(([e])=>{o=e.intersectionRatio>=.5||e.boundingClientRect.top>0,o&&(c=!1),f()},{threshold:[0,.5,1]}).observe(t),t.querySelector(`.start`)?.addEventListener(`click`,()=>p(0)),n.querySelector(`.close`)?.addEventListener(`click`,()=>{let e=r.querySelector(`iframe`);e&&a(e,`pauseVideo`),c=!0,f()}),document.addEventListener(`click`,e=>{let t=e.target.closest(`a[data-seek]`);!t||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),c=!1,p(Number(t.dataset.seek)),f())})}</script><p class="description" data-astro-cid-kpaidhwy>Which of smollerGraph&#39;s code do its tests run? Clang&#39;s source-based coverage counts each line and branch the tests run, and llvm-cov turns the counts into a report. The first one says 79.5% of our lines, with sg, the program a release ships, at zero. sg gets tests that run it as a person would, through a small CMake script that checks what it prints and its exit code, and one of them finds a bug, an empty graph made for a folder that isn&#39;t there. The server becomes a class that a test can start on a free port and stop, and the release workflow, run by hand, shows a busy port that Windows lets a second server take. Tests for WHERE&#39;s comparisons, the planner&#39;s errors and Dijkstra&#39;s stale queue entries take it to 96%. The report is published with the API docs, in their look, with the coverage at the end of each of the 22 episodes, and a badge for the README.</p><section aria-labelledby="code" data-astro-cid-kpaidhwy><h2 class="section-title" id="code" data-astro-cid-kpaidhwy>The code</h2><p class="muted" data-astro-cid-kpaidhwy>Each step on screen is a tag in <a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-kpaidhwy>the database&#39;s repository</a>. The code at the end of the episode is <a href="https://github.com/smollerGraph/smollerGraph/tree/ep022/end" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep022/end</code></a>.</p><ol class="steps" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=89s" data-seek="89" data-astro-cid-kpaidhwy>1:29</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep022/step-1</code><span class="muted" data-astro-cid-kpaidhwy>Measuring it</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep022/step-1" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep021/end...ep022/step-1" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=339s" data-seek="339" data-astro-cid-kpaidhwy>5:39</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep022/step-2</code><span class="muted" data-astro-cid-kpaidhwy>Tests for sg</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep022/step-2" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep022/step-1...ep022/step-2" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=620s" data-seek="620" data-astro-cid-kpaidhwy>10:20</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep022/step-3</code><span class="muted" data-astro-cid-kpaidhwy>Tests for sg</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep022/step-3" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep022/step-2...ep022/step-3" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=663s" data-seek="663" data-astro-cid-kpaidhwy>11:03</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep022/step-4</code><span class="muted" data-astro-cid-kpaidhwy>A server a test can stop</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep022/step-4" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep022/step-3...ep022/step-4" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1009s" data-seek="1009" data-astro-cid-kpaidhwy>16:49</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep022/step-5</code><span class="muted" data-astro-cid-kpaidhwy>Windows disagrees</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep022/step-5" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep022/step-4...ep022/step-5" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1092s" data-seek="1092" data-astro-cid-kpaidhwy>18:12</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep022/step-6</code><span class="muted" data-astro-cid-kpaidhwy>The library&#39;s red lines</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep022/step-6" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep022/step-5...ep022/step-6" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1279s" data-seek="1279" data-astro-cid-kpaidhwy>21:19</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep022/step-7</code><span class="muted" data-astro-cid-kpaidhwy>A report with the docs</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep022/step-7" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep022/step-6...ep022/step-7" data-astro-cid-kpaidhwy>Changes</a></span></li><li data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1519s" data-seek="1519" data-astro-cid-kpaidhwy>25:19</a><span class="step" data-astro-cid-kpaidhwy><code data-astro-cid-kpaidhwy>ep022/step-8</code><span class="muted" data-astro-cid-kpaidhwy>A record and a badge</span></span><span class="links" data-astro-cid-kpaidhwy><a href="https://github.com/smollerGraph/smollerGraph/tree/ep022/step-8" data-astro-cid-kpaidhwy>Browse</a><a href="https://github.com/smollerGraph/smollerGraph/compare/ep022/step-7...ep022/step-8" data-astro-cid-kpaidhwy>Changes</a></span></li></ol></section><section aria-labelledby="transcript" data-astro-cid-kpaidhwy><div class="transcript" data-astro-cid-kpaidhwy><h2 class="section-title" id="transcript" data-astro-cid-kpaidhwy>Transcript</h2><h3 data-astro-cid-kpaidhwy>Intro</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4" data-seek="0" data-astro-cid-kpaidhwy>0:00</a> For twenty-one episodes, sg, the program in our downloads, didn&#39;t run in a single one of our tests. Today the tests run ninety-six percent of smollerGraph&#39;s lines, and writing them turned up two bugs, one of them on Windows alone.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=15s" data-seek="15" data-astro-cid-kpaidhwy>0:15</a> Hi, and welcome to episode twenty-two, where we&#39;re going to measure which of our code the tests run, and write the tests that were missing, starting with sg&#39;s.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=24s" data-seek="24" data-astro-cid-kpaidhwy>0:24</a> The series&#39; website has smollerGraph&#39;s whole story, if this is your first episode. It links the code on GitHub, tagged as each episode changes it, and each episode gets a page, with its chapters and the code each one changed.</p><h3 data-astro-cid-kpaidhwy>Last time</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=38s" data-seek="38" data-astro-cid-kpaidhwy>0:38</a> A quick reminder of where we left off, first. Last time, sg learnt to build on Windows, CPack packed it for each system, and a version&#39;s tag on GitHub now makes a release, with the explorer beside it. Before it packs anything, the release runs our tests on Linux, macOS and Windows. They pass on all three, and today&#39;s question is which of our code they actually run.</p><h3 data-astro-cid-kpaidhwy>What coverage is</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=61s" data-seek="61" data-astro-cid-kpaidhwy>1:01</a> Test coverage is the share of a program&#39;s code that its tests run. The compiler puts a counter on each piece of code, the tests run, and each program writes its counts to a file as it exits. A tool adds them up, per line, and per branch, a branch being each way an if or a loop can go. I think of the result as a map of the code no test touches, more than as a score. A line that runs can still be wrong, while a line the tests skip is one we know nothing about.</p><h3 data-astro-cid-kpaidhwy>Measuring it</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=90s" data-seek="90" data-astro-cid-kpaidhwy>1:30</a> The measuring goes in a script of its own, in the tools folder, which runs on a Mac or in Docker. It&#39;s a shell script, as it runs a few programs one after another, which is what a shell is good at. Its first lines say what it does, from the build with Clang&#39;s counters to the report it writes, a table, the totals and a page for each file, and that it needs Clang and LLVM&#39;s tools. Dash e stops it at the first error, and dash u at a variable nobody set. It takes the folder to write the report in, coverage unless it&#39;s told another, and builds in build-coverage, next to our other build folders. Where there&#39;s xcrun, as on a Mac, LLVM&#39;s tools run through it. First comes the list&#39;s path, a file called coverage list, in the script&#39;s own folder, wherever the script is run from. CMake configures a debug build in build-coverage, with Ninja, and passes Clang three flags, in the C++ flags. Profile instr generate puts a counter on each piece of code, and coverage mapping keeps a map from each counter back to the source. The third, profile list, names a file that says which code gets counters, which I&#39;ll come back to in a moment. CMake passes these flags to the linker as well, which links in the code that writes the counts, and a build without optimisations keeps each line where it&#39;s written. Ctest runs the tests with LLVM profile file set, and the percent p in it stands for the process&#39;s id. Ctest runs each GoogleTest test in a process of its own, and each of them writes a file, which llvm-profdata merges into a single profile. Then llvm-cov reads the profile with our two programs, the tests and sg. Its ignore filename regex leaves out the libraries we fetch, in the deps folder, and the tests&#39; own code, which leaves the library and sg. It writes three things, starting with a page for each file, which shows each line&#39;s count, or the regions where a line has several, and the times each branch went each way. Then the table goes in a text file, and the totals in JSON, which a script can read. The list file fixes a mistake my first measurement made, and a single warning line was all it printed about it. Without the list, GoogleTest&#39;s main gets counters too, and it shares its name with sg&#39;s main. llvm-cov leaves out a function whose counts don&#39;t fit its code, and until a test runs sg, the counts under the name main are GoogleTest&#39;s. sg&#39;s main dropped out of the report, and the number came out better than it was. The list puts counters on all the source files, and takes them off the ones in the deps folder, where FetchContent puts the libraries we fetch. In the Dockerfile, the tidy stage installed Clang eighteen for clang-tidy, and that turns into a stage of its own, called clang, for the stages after it to start from. Over it goes what it holds, Clang eighteen with clang-tidy, and what measures the code the tests run, Clang&#39;s runtime, which writes the counts, and LLVM&#39;s tools, which read them. Its install line gets the two packages for those, libclang-rt and llvm, as Ubuntu keeps them apart from the compiler. The tidy stage starts from it now, and the coverage build stage does too, which copies our sources in and runs the script. Docker build with the coverage target and the output flag writes the report to the coverage folder. The coverage stage holds the report and nothing else, for that flag to write out. And the git ignore and docker ignore files get the new build folder and the report&#39;s.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=301s" data-seek="301" data-astro-cid-kpaidhwy>5:01</a> Built in Docker, the coverage stage compiles everything with its counters, and runs our seventy-two tests. Cut keeps four columns of llvm-cov&#39;s table, each of our files, its lines, the ones no test ran, and the share the tests did run. Most of the library is in the nineties, or at a hundred percent. sg&#39;s main is at zero, though, and its server is at zero too. In all, the tests run seventy-nine point five percent of our lines. Those two zeros are sg, the program that last episode&#39;s release builds, tests and packs for three systems, and the tests ctest runs there don&#39;t start sg once.</p><h3 data-astro-cid-kpaidhwy>Tests for sg</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=340s" data-seek="340" data-astro-cid-kpaidhwy>5:40</a> sg is a command-line program, and I&#39;d like its tests to run it the way you would, with its arguments, and check what it prints. CTest can check what a test prints with a regular expression, but then it ignores the exit code, and an error that prints the expected words would pass. That&#39;s why a small CMake script runs each of sg&#39;s tests, sg test, in the tests folder. It&#39;s run with cmake dash P, with the expression in EXPECT, FAILS when sg should fail, and sg&#39;s command line after two dashes. The loop goes over the script&#39;s arguments, and keeps what comes after the dashes as the command. Execute process runs it, with the exit code in a variable called code, and what it prints in output. Naming one variable for its output and its errors keeps the two in the order they came. String replace drops the carriage return Windows ends a line with, and a dot in an expression stands for a newline. Then two checks, with FAILS picking the exit code sg should have, zero, or one, and the output against the expression, each with a message that shows what sg printed. In the CMake file, sg&#39;s tests go after GoogleTest&#39;s, at the end of the part for the tests. The first variable is the graph they share, a folder in the build folder. sg&#39;s tests go through the sg test script, which checks what sg prints against a regular expression, and whether it worked. sg load loads the animals into that graph, and the tests after it read it, which is why they can&#39;t run at once. Two more variables name a folder for an export, and one for a graph that isn&#39;t there. A test called sg clean deletes all three first, and it&#39;s a fixture setup, which is CTest&#39;s way of saying a test runs before the ones that need it. The sg test function takes a test&#39;s name and its expression, and cmake parse arguments reads the rest, FAILS, the fixture the test sets up, the one it needs, and RUN, sg&#39;s arguments. A test needs the loaded graph, called sg graph, unless it says otherwise. Add test runs the script with cmake dash P, and target file puts in the path sg is built at. A resource lock makes the tests take turns, as some of them write to the graph, and the fixture properties tie them together. Then the tests, starting with load, which loads the animals after sg clean, and sets up the graph. Its two errors follow, a facts file that isn&#39;t there, which load can&#39;t open, and a broken fact, which it can&#39;t read. Walk goes down two relationships of EATS from the red fox, to the clover and the wheat, with a dot between them for the newline, and a dollar sign at the end, as walk prints nothing after the wheat. Most of the expressions start with a caret, which ties them to the start of what sg prints. The red fox&#39;s food chain has been our first query since episode one. Walk&#39;s errors come next, hops of minus one, which isn&#39;t a whole number of hops, and a unicorn, which isn&#39;t in the graph. Path goes from the tawny owl to the rabbit, three hops through the red fox, and path none goes from the clover to the meadow, which no EATS reaches. Query matches the animals that eat plants, and checks both rows and the count, with dots for the newlines again. Query explain checks the plan&#39;s first two steps, and query error a missing bracket, nine characters in. Query no graph asks a folder that isn&#39;t there, the way a typo in its name would, and expects an error that says there&#39;s no graph in it. Embed gives each node an embedding, and sets up a fixture for similar, which expects the tawny owl as the node most like the field mouse. Similar k asks for zero similar nodes, which sg refuses. Export writes the graph to a folder, and export file tries to make its folder where a file is, the graph&#39;s nodes file. Bench times a query from the two names in a starts file, and expects two queries, with three results. And the last two are a port that&#39;s too high for sg serve, and sg without arguments, which prints its usage. The starts file names the red fox and the rabbit, one to a line, the way bench reads them. The broken fact is the fox eating the rabbit, without its closing bracket, which load can&#39;t read, as it stops at the first fact it can&#39;t parse.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=596s" data-seek="596" data-astro-cid-kpaidhwy>9:56</a> Ctest runs sg&#39;s twenty-one tests, and all of them pass but one. Query no graph fails, as sg exits with zero, after printing a column heading and zero rows. sg opened a folder that wasn&#39;t there by making an empty graph in it, and answered from that. A typo in a folder&#39;s name gives you no rows, without an error, and leaves a graph&#39;s files behind, and I&#39;d not noticed in twenty-one episodes.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=620s" data-seek="620" data-astro-cid-kpaidhwy>10:20</a> The fix goes in sg&#39;s main, before it opens the graph. Load makes a graph, in a new folder if need be, and the other commands read one. For those, a folder without a graph&#39;s nodes file in it is an error, which says there&#39;s no graph there, and that sg load makes one. Is regular file takes an error code, which keeps it from throwing, as our code doesn&#39;t use exceptions. The comment over it says a folder like that is most likely a typo, where opening it would make an empty graph there.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=651s" data-seek="651" data-astro-cid-kpaidhwy>10:51</a> Built again with the fix, all twenty-one of sg&#39;s tests pass. And a query on a folder with a typo in its name gets an error now, which says there&#39;s no graph in it, and how to make one.</p><h3 data-astro-cid-kpaidhwy>A server a test can stop</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=663s" data-seek="663" data-astro-cid-kpaidhwy>11:03</a> That leaves sg serve, whose server was a function that listened until sg was stopped. A test can&#39;t stop it, and a test has to. In the server&#39;s header file, the function turns into a class, and two headers join the includes, memory, for the pointer the class keeps, and status or, for a port or an error. Our header doesn&#39;t include cpp-httplib&#39;s, which is a big one, and declares its server class by name, in the httplib namespace, as a pointer to one is all our class holds. Then comes the class, called Server, which sg serve makes. The comment over it says it&#39;s sg serve&#39;s server, which answers HTTP requests with the API&#39;s JSON and the UI&#39;s page, on several threads at once, and that it takes a port first, then listens until it&#39;s stopped. The constructor takes the graph and the UI&#39;s folder. Copying a server makes no sense, and both ways to copy one are deleted. Bind takes a port on an address, or a free one when it&#39;s asked for port zero, and returns the port it took, which a test needs to know. It returns an error when there&#39;s no such folder, or another program has the port. Listen answers requests until Stop is called, from another thread, and Stop stops a server that&#39;s listening, once it has started to. The class keeps the UI&#39;s folder, and a unique pointer to cpp-httplib&#39;s server. In the server&#39;s source file, memory takes the place of iostream in the includes, as the printing moves to sg&#39;s main, and Send stays as it was. The old Serve function turns into the constructor, which keeps the folder, and makes cpp-httplib&#39;s server with make unique. A reference called server stands for it, which leaves the socket option and the four routes as they were, word for word. Mounting the page&#39;s folder moves out of the constructor, into Bind, as it can fail. The destructor is the default one, defined here, in the source file, where cpp-httplib&#39;s server is a whole type, as a unique pointer has to know the type it deletes. Bind mounts the page&#39;s folder, with the header that asks the browser to check for a newer copy, as before. That&#39;s the line that was in the constructor, word for word, with the folder from the member the class keeps. When the folder isn&#39;t there, mounting it fails, and Bind returns not found, with the folder&#39;s name in the message. Then it takes the port, in one conditional expression, bind to any port for port zero, and bind to port for the others, which says whether it worked. Port zero asks the system for a free port, which bind to any port returns, or minus one. Minus one turns into an error that names the address and the port it couldn&#39;t take. The lines that printed the address and listened, in the old function, go, and Bind returns the port it took. Listen calls listen after bind, and returns an error if it stops listening on its own. Stop waits until the server is ready, as a stop that comes before it&#39;s listening does nothing, and then stops it. In sg&#39;s main, serve makes a server with the UI&#39;s folder, and binds it to the address and the port it was given. An error from Bind is printed with sg&#39;s prefix, and sg returns one. Then it prints where it&#39;s serving, with the port that Bind returned, and listens, as it did before. In the CMake file, the tests&#39; program gets the server&#39;s test and the server&#39;s source, as the server is sg&#39;s code, not the library&#39;s. That compiles the server twice, once for sg and once more, which is fine for a file this small. The program links cpp-httplib too, for the server and for the client the server&#39;s test uses. Linking it is how the tests get cpp-httplib&#39;s header, as it&#39;s a library in a single header, which its CMake target brings along. Its compile definition gives it the UI&#39;s folder, as sg&#39;s does, with the folder&#39;s full path in the source tree. The server&#39;s tests serve the page from there. The server&#39;s tests go in a file of their own, which I&#39;ll paste in and go through. Each of the fixture&#39;s tests loads two facts, the red fox eating the rabbit and the rabbit the clover, binds a server to a free port of this machine, and listens on a thread. Tear down stops the server, and joins the thread. Get asks the server for a path, with the query&#39;s parameters, through cpp-httplib&#39;s client, the way the UI&#39;s page asks. The first test sends a query, and checks the status, two hundred, the content type, JSON, and the rows. It can&#39;t compare the whole body, as the JSON starts with how long the query took. Then a test called says what&#39;s wrong as JSON checks three errors. A query the parser can&#39;t read is a four hundred, a node that isn&#39;t there a four oh four, and similar nodes in a graph without embeddings another four hundred. The names test asks for the names that start with R. The page&#39;s test asks for the page, and checks its title, and the header that tells the browser to ask before it uses its copy. The test called refuses a port that&#39;s taken binds a second server to the first one&#39;s port, which has to fail. And the last one makes a server with a folder that isn&#39;t there, which Bind refuses.</p><h3 data-astro-cid-kpaidhwy>Windows disagrees</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=972s" data-seek="972" data-astro-cid-kpaidhwy>16:12</a> The new tests pass on my Mac and in Docker on Linux. Last episode&#39;s release workflow builds and tests sg on Windows too, and it can be run by hand, without making a release, which I did next. The run&#39;s log has the one test that failed on Windows, the one called refuses a port that&#39;s taken. The second server&#39;s bind came back OK, where it should have failed. On Windows, SO_REUSEADDR lets a second program take a port that&#39;s in use, where Linux and macOS refuse it. Two copies of sg serve on Windows would both start on one port, and the comment in our server said that couldn&#39;t happen.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1010s" data-seek="1010" data-astro-cid-kpaidhwy>16:50</a> Windows has an option for a port nobody else can take, SO_EXCLUSIVEADDRUSE. On Windows, the server sets it in place of SO_REUSEADDR, behind an if def for win thirty-two, and Linux and macOS keep the option they had. The comment over it now says which option refuses a busy port on which system. Run by hand again, with this fix, the Windows job passes.</p><h3 data-astro-cid-kpaidhwy>The library&#39;s red lines</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1033s" data-seek="1033" data-astro-cid-kpaidhwy>17:13</a> Measured again, with the server&#39;s tests and the fix for Windows, grep keeps three rows of the table. sg&#39;s main is at eighty-three percent now, its server at ninety-seven, and the total at ninety-four point six. What&#39;s left in main is mostly sg serve, which listens until the process is stopped, and a few errors of path, similar and bench that sg&#39;s tests don&#39;t ask for.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1056s" data-seek="1056" data-astro-cid-kpaidhwy>17:36</a> With sg tested, the library&#39;s gaps come next, and llvm-cov&#39;s page for each file shows them line by line, with the times the tests ran each one. In the plan&#39;s source file, Compare checks a property against a value in WHERE, with each of the six operators. The tests ran equals, not equals and less than, and none of the other three, less than or equal, greater than, and greater than or equal. A query can use all six, and nothing checked the answers of half of them. Three of the planner&#39;s errors were in red too, along with a line of the cheapest path search, and a few of the parser&#39;s messages.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1092s" data-seek="1092" data-astro-cid-kpaidhwy>18:12</a> In the plan&#39;s tests, a test called refuses what it cannot return covers three of the planner&#39;s errors. A node returned whole, without a property, a path&#39;s name, as a path has no properties, and a shortest path over a relationship of one hop, without its star. Then a test called compares with each operator, for the six comparisons. A lambda called weighing runs a query with the comparison it&#39;s given, against the animals&#39; weights, and gives back the names it keeps. The animals weigh six thousand, two thousand, twenty-five and five hundred grams, in the order they came. Names is a short name for a list of strings, for the checks, and each check lists the animals it should keep, against two thousand. Equals keeps the rabbit, and not equals the other three, the fox, the mouse and the owl. Less than keeps the field mouse and the owl, and less than or equal the rabbit too, as the rabbit weighs two thousand. Greater than keeps the red fox, at six thousand, and greater than or equal the fox and the rabbit. Each operator gets a line of its own, which makes a failure name the operator. The last two checks compare the weight with the word heavy, where not equals keeps all four animals, and less than keeps none of them. A number and a string aren&#39;t equal, and have no order, as in Cypher. The parser&#39;s tests get three more messages, a label missing after its colon, a misspelt RETURN, and size, a function our Cypher doesn&#39;t have, which gets an error saying it expected length or cost, forty-eight characters in. The cheapest path&#39;s new test is for a line no test had run. Dijkstra&#39;s algorithm keeps a queue of nodes to settle, cheapest first, and when it finds a cheaper way to a node it&#39;s queued, it queues it again, and drops the old entry once it comes to the top. Ada knows Bob at ten, and Cy at one, who knows Bob at one, and Bob knows Dee at fifty, with Zed and Zoe beyond Dee, and Kit on his own. Ada&#39;s side reaches Bob at ten first, then at two through Cy, and Dee&#39;s side settles Zed, which queues Zoe, while Ada&#39;s settles Bob. That way, the entry at ten comes to the top before the search stops. The test asks for the cheapest path from Ada to Dee, along KNOWS either way, with the weight as the cost, and checks there is one. The test checks the path&#39;s text, from Ada through Cy and Bob to Dee, and its cost, fifty-two. The second search goes to Kit, who knows nobody. A search for a path to Kit stops as soon as Kit&#39;s side runs out, having reached four nodes, and finds no path. And sg gets two more tests, load into a file, which asks for a graph where the nodes file is, and embed again, which embeds the graph a second time, over the first embeddings.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1252s" data-seek="1252" data-astro-cid-kpaidhwy>20:52</a> Measured once more, with the library&#39;s new tests, grep keeps the plan&#39;s row, the path search&#39;s and the total. The plan and the path search are at a hundred percent, and the total is at ninety-six. The rest is mostly sg serve&#39;s listening, a few of sg&#39;s errors, and in the library, what stops the program when a disk fails. A test can&#39;t cause that without a fake file system, and I don&#39;t think that&#39;s worth building for a database this size.</p><h3 data-astro-cid-kpaidhwy>A report with the docs</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1279s" data-seek="1279" data-astro-cid-kpaidhwy>21:19</a> A report is easier to read on a page, next to the API docs, and I&#39;d like it to show how coverage moved over the series too. The coverage history script measures each episode&#39;s end, from episode one to the episode it&#39;s given, the way the coverage script measures today&#39;s code. Each episode&#39;s code is built as it was, with today&#39;s coverage script, measured alike. It builds the clang stage&#39;s image, and prints the CSV&#39;s header. For each episode&#39;s end tag, which printf makes from its number, git archive sends that episode&#39;s code into a container, with today&#39;s coverage script and its list mounted in, under tools. It runs the script there, quietly, and Python reads the totals from the JSON. It prints a row, the episode, its lines and branches, and how many of each the tests ran. Run over all twenty-one episodes, one after another, the rows go in a CSV file in the docs, which the page reads. The coverage report script turns llvm-cov&#39;s output into a page in the API docs&#39; look, with doxygen-awesome&#39;s colours and fonts. It has the totals, a line chart of the coverage at each episode&#39;s end, and a bar for each file, which links to llvm-cov&#39;s page for it. It writes a badge too, an SVG, green from ninety percent, for the README. The page&#39;s HTML is a template in the docs folder, which the script fills in, light or dark, as the docs are. And a stylesheet goes after llvm-cov&#39;s own, to give its pages the docs&#39; look, with the code no test ran on a red ground. The rest of the change publishes the page. In the Dockerfile, the coverage build stage makes pages now, in the API docs&#39; look. Docker build&#39;s output flag writes them to the coverage folder, as before, with llvm-cov&#39;s table in a text file beside them. Its run line makes the page after the report, with Python. The docs stage is what CI publishes, and it copies the coverage folder in, beside the API docs and the explorer, in a folder called coverage, which is where the badge and the docs&#39; menu point. Each of the three has a folder, and a line in the stage&#39;s comment. In the CI workflow, the step that builds the docs builds the new stage&#39;s output too, from the public repository, where each episode arrives once it&#39;s out, and Actions minutes are free. The private repository, which pays for its minutes, doesn&#39;t build them, and the step&#39;s name lists all three now. The job that publishes them lists each address, the API docs at the top, the explorer in its folder, and the newest one in a folder called coverage. In Doxygen&#39;s layout file, which we wrote out in full for Doxygen&#39;s newer versions, the note at the top names the two links we add to its own layout, the code on GitHub and the test coverage report. The menu gets a tab called test coverage, after the code on GitHub, with the report&#39;s address. It&#39;s a full address, like the code&#39;s link, which works from a copy of the docs on your own machine too. And the CMake file&#39;s note on the menu names both links.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1461s" data-seek="1461" data-astro-cid-kpaidhwy>24:21</a> Episode one had a hundred lines, and its tests ran sixty-four of them, as sg&#39;s main had no test from the start. By episode three, sg had commands to load a graph, walk it and time it, without a test, and coverage fell to fifty-six and a half percent. The library&#39;s tests caught up over the next few episodes, and from episode ten it sat at about eighty percent, for twelve episodes, while sg learnt shortest and cheapest paths, embeddings and exports. Today&#39;s tests take it to ninety-six, the highest it&#39;s been.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1492s" data-seek="1492" data-astro-cid-kpaidhwy>24:52</a> The page has the totals for lines, branches and functions, measured in Docker with Clang eighteen. Below the chart, each file has a bar, with its lines and its branches, grouped by folder. The pager is the lowest, at seventy-eight percent, as most of what&#39;s left in it is what happens when a disk fails. A file&#39;s name opens llvm-cov&#39;s page for it, in the docs&#39; look now, with the count next to each line, and Compare&#39;s six operators covered.</p><h3 data-astro-cid-kpaidhwy>A record and a badge</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1520s" data-seek="1520" data-astro-cid-kpaidhwy>25:20</a> The project&#39;s version goes to nought point twenty-two, for episode twenty-two. Measuring coverage, and how, gets decision record twenty-six. The context is the first measurement, seventy-nine and a half percent, with sg at zero, and the history. The decision lists the script and its list, the clang stage, sg&#39;s tests, the server class and the page, and that no coverage number fails CI. GCC&#39;s gcov was weighed, with lcov or gcovr for the pages, and Clang won, as it counts regions and branches as the source writes them, and it was in the image already, for clang-tidy. Codecov and Coveralls keep the history and comment on pull requests, but they need an account and a token, and GitHub Pages serves our docs already. A minimum that fails CI was weighed too, and I&#39;m not a fan of that one, as a number to defend asks for tests that run lines more than tests that check something. The costs are what&#39;s left untested, and that the number counts code built on Linux. And it notes the two bugs the tests found, the empty graph and the busy port on Windows. The index of the records gets a row for it, with the language, the build and the checks. In the README, the coverage badge goes next to CI&#39;s, and links to the report. The testing section says how sg&#39;s tests run, and a section on coverage says how to measure it, in Docker or with Clang on your own machine, and where CI publishes it. The download names move to nought point twenty-two too.</p><h3 data-astro-cid-kpaidhwy>What&#39;s left</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1612s" data-seek="1612" data-astro-cid-kpaidhwy>26:52</a> There are still a few things the tests skip. When a disk fails a read or a write, the pager stops the program with a message, and testing that would take a fake file system. sg serve&#39;s listening runs until the process is stopped, which a test of the program can&#39;t wait for. And the code for Windows and macOS isn&#39;t in the number at all, as the report is built on Linux, although the release runs the tests on both. A lot of projects make CI fail when coverage drops below a number. I&#39;ve left that out on purpose, for now, as I&#39;d like the report to point at gaps worth a test, without a target for the tests to chase.</p><h3 data-astro-cid-kpaidhwy>Wrap-up</h3><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1648s" data-seek="1648" data-astro-cid-kpaidhwy>27:28</a> Clang&#39;s coverage showed that our tests ran a lot of the library and none of sg, and sg now has tests that run it the way you would. Writing them found an empty graph made for a typo, and a port that Windows let a second server take. The tests run ninety-six percent of our lines, and the report sits next to the API docs, with the history of each episode. If you&#39;ve not measured your own project&#39;s coverage yet, give it an afternoon, and start with the files at zero.</p><p data-astro-cid-kpaidhwy><a class="time" href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1679s" data-seek="1679" data-astro-cid-kpaidhwy>27:59</a> Do you measure coverage in your projects, and does a number in CI help you, or get in the way? Tell me in the comments, and subscribe if you&#39;d like to follow smollerGraph as it grows. I hope you find this useful, and thanks for watching.</p></div></section></main><aside aria-labelledby="chapters" data-astro-cid-kpaidhwy><div class="mini-slot" data-mini-slot data-astro-cid-kpaidhwy></div><h2 class="section-title" id="chapters" data-astro-cid-kpaidhwy>Chapters</h2><ol class="chapters" data-astro-cid-kpaidhwy><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4" data-seek="0" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:00</span><span data-astro-cid-kpaidhwy>Intro</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=38s" data-seek="38" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>0:38</span><span data-astro-cid-kpaidhwy>Last time</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=60s" data-seek="60" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:00</span><span data-astro-cid-kpaidhwy>What coverage is</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=89s" data-seek="89" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>1:29</span><span data-astro-cid-kpaidhwy>Measuring it</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=339s" data-seek="339" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>5:39</span><span data-astro-cid-kpaidhwy>Tests for sg</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=663s" data-seek="663" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>11:03</span><span data-astro-cid-kpaidhwy>A server a test can stop</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=972s" data-seek="972" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>16:12</span><span data-astro-cid-kpaidhwy>Windows disagrees</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1033s" data-seek="1033" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>17:13</span><span data-astro-cid-kpaidhwy>The library&#39;s red lines</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1279s" data-seek="1279" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>21:19</span><span data-astro-cid-kpaidhwy>A report with the docs</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1519s" data-seek="1519" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>25:19</span><span data-astro-cid-kpaidhwy>A record and a badge</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1611s" data-seek="1611" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>26:51</span><span data-astro-cid-kpaidhwy>What&#39;s left</span></a></li><li data-astro-cid-kpaidhwy><a href="https://www.youtube.com/watch?v=KEgUvZpN4J4&amp;t=1648s" data-seek="1648" class="astro-kpaidhwy" data-astro-cid-kpaidhwy><span class="time" data-astro-cid-kpaidhwy>27:28</span><span data-astro-cid-kpaidhwy>Wrap-up</span></a></li></ol></aside></div><nav class="wrap pager" aria-label="Episodes" data-astro-cid-kpaidhwy><a class="prev" href="/ep021-downloads/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>← Episode 21</span><span data-astro-cid-kpaidhwy>Cross-platform C++ releases with GitHub Actions</span></a><a class="next" href="/ep023-gdb/" data-astro-cid-kpaidhwy><span class="muted" data-astro-cid-kpaidhwy>Episode 23 →</span><span data-astro-cid-kpaidhwy>Debugging a C++ database with GDB</span></a></nav><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.DA3anq55.js"></script><footer class="foot" data-astro-cid-hkbrpulz><div class="wrap foot-cols" data-astro-cid-hkbrpulz><div class="foot-about" data-astro-cid-hkbrpulz><a class="brand" href="/" data-astro-cid-hkbrpulz><i>(</i>smollerGraph<i>)</i><script>
+  {
+    const root = document.documentElement;
+    const kept = JSON.parse(localStorage.getItem('/.__palette') ?? 'null')?.color?.scheme;
+    root.dataset.scheme = (kept ? kept === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+</script></a><p data-astro-cid-hkbrpulz>A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.</p><a class="button subscribe" href="https://www.youtube.com/@adrian-m-nenu?sub_confirmation=1" data-astro-cid-hkbrpulz><svg viewBox="0 0 8 6" aria-hidden="true" shape-rendering="crispEdges" data-astro-cid-hkbrpulz><path d="M1 0h6v1h1v4h-1v1h-6v-1h-1v-4h1zM3 1.5v3l2.5-1.5z" fill-rule="evenodd" data-astro-cid-hkbrpulz></path></svg>Subscribe on YouTube</a></div><nav aria-labelledby="foot-explore" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-explore" data-astro-cid-hkbrpulz>Explore</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="/" data-astro-cid-hkbrpulz>Home</a></li><li data-astro-cid-hkbrpulz><a href="/episodes/" data-astro-cid-hkbrpulz>Episodes</a></li><li data-astro-cid-hkbrpulz><a href="/rss.xml" data-astro-cid-hkbrpulz>RSS feed</a></li></ul></nav><nav aria-labelledby="foot-links" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-links" data-astro-cid-hkbrpulz>Resources</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://www.youtube.com/@adrian-m-nenu" data-astro-cid-hkbrpulz>YouTube</a></li><li data-astro-cid-hkbrpulz><a href="https://github.com/smollerGraph/smollerGraph" data-astro-cid-hkbrpulz>The code on GitHub</a></li><li data-astro-cid-hkbrpulz><a href="/how-it-works/" data-astro-cid-hkbrpulz>How it works</a></li><li data-astro-cid-hkbrpulz><a href="/decisions/" data-astro-cid-hkbrpulz>Decision records</a></li><li data-astro-cid-hkbrpulz><a href="/api/" data-astro-cid-hkbrpulz>API reference</a></li><li data-astro-cid-hkbrpulz><a href="/explorer/" data-astro-cid-hkbrpulz>The explorer in your browser</a></li><li data-astro-cid-hkbrpulz><a href="/about/" data-astro-cid-hkbrpulz>About</a></li><li data-astro-cid-hkbrpulz><a href="https://discord.gg/76QJPm5XfZ" data-astro-cid-hkbrpulz>Discord</a></li></ul></nav><nav aria-labelledby="foot-series" data-astro-cid-hkbrpulz><p class="foot-h" id="foot-series" data-astro-cid-hkbrpulz>Series</p><ul data-astro-cid-hkbrpulz><li data-astro-cid-hkbrpulz><a href="https://nanommo.github.io" data-astro-cid-hkbrpulz>nanoMMO</a></li><li data-astro-cid-hkbrpulz><a href="https://mvgpt.nenuadrian.com" data-astro-cid-hkbrpulz>mvGPT</a></li><li data-astro-cid-hkbrpulz><a href="/" aria-current="page" class="here" data-astro-cid-hkbrpulz>smollerGraph</a></li></ul></nav></div></footer></body></html>
