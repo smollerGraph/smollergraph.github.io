@@ -27,6 +27,7 @@
 /ep019-attack-paths/
 /ep020-a-library/
 /ep021-downloads/
+/ep022-coverage/
 /ep023-gdb/
 /episodes/
 /explorer/

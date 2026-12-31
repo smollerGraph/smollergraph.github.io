@@ -4,8 +4,8 @@
   "description": "A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.",
   "cover": "https://smollergraph.github.io/cover.webp?v=71113bfdbb",
   "url": "https://smollergraph.github.io/",
-  "episodes": 22,
-  "hours": 9.7,
+  "episodes": 23,
+  "hours": 10.2,
   "latest": {
     "title": "Debugging a C++ database with GDB",
     "url": "https://smollergraph.github.io/ep023-gdb/",
