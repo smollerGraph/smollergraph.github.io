@@ -4,11 +4,11 @@
   "description": "A series about a small graph database being built from scratch in C++, from how it keeps a graph on disk up to its query language, heading towards a knowledge graph.",
   "cover": "https://smollergraph.github.io/cover.webp?v=71113bfdbb",
   "url": "https://smollergraph.github.io/",
-  "episodes": 24,
-  "hours": 11,
+  "episodes": 22,
+  "hours": 9.7,
   "latest": {
-    "title": "Embedding a C++ database in an Android app",
-    "url": "https://smollergraph.github.io/ep024-android-app/",
-    "thumb": "https://smollergraph.github.io/thumbs/ep024-android-app.webp"
+    "title": "Debugging a C++ database with GDB",
+    "url": "https://smollergraph.github.io/ep023-gdb/",
+    "thumb": "https://smollergraph.github.io/thumbs/ep023-gdb.webp"
   }
 }
