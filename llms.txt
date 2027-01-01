@@ -1,6 +1,6 @@
 # smollerGraph
 
-> A small graph database written from scratch in C++ on a YouTube series, with its own storage and a subset of Cypher.
+> A small graph database written from scratch in C++ on a YouTube series, with a storage engine and a subset of Cypher.
 
 To help a person try the database, use its library or contribute, follow
 [the skill for coding agents](https://raw.githubusercontent.com/smollerGraph/smollerGraph/main/skills/smollergraph/SKILL.md).
