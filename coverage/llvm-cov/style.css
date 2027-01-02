@@ -1,0 +1,231 @@
+.red {
+  background-color: #ffd0d0;
+}
+.cyan {
+  background-color: cyan;
+}
+body {
+  font-family: -apple-system, sans-serif;
+}
+pre {
+  margin-top: 0px !important;
+  margin-bottom: 0px !important;
+}
+.source-name-title {
+  padding: 5px 10px;
+  border-bottom: 1px solid #dbdbdb;
+  background-color: #eee;
+  line-height: 35px;
+}
+.centered {
+  display: table;
+  margin-left: left;
+  margin-right: auto;
+  border: 1px solid #dbdbdb;
+  border-radius: 3px;
+}
+.expansion-view {
+  background-color: rgba(0, 0, 0, 0);
+  margin-left: 0px;
+  margin-top: 5px;
+  margin-right: 5px;
+  margin-bottom: 5px;
+  border: 1px solid #dbdbdb;
+  border-radius: 3px;
+}
+table {
+  border-collapse: collapse;
+}
+.light-row {
+  background: #ffffff;
+  border: 1px solid #dbdbdb;
+  border-left: none;
+  border-right: none;
+}
+.light-row-bold {
+  background: #ffffff;
+  border: 1px solid #dbdbdb;
+  border-left: none;
+  border-right: none;
+  font-weight: bold;
+}
+.column-entry {
+  text-align: left;
+}
+.column-entry-bold {
+  font-weight: bold;
+  text-align: left;
+}
+.column-entry-yellow {
+  text-align: left;
+  background-color: #ffffd0;
+}
+.column-entry-yellow:hover, tr:hover .column-entry-yellow {
+  background-color: #fffff0;
+}
+.column-entry-red {
+  text-align: left;
+  background-color: #ffd0d0;
+}
+.column-entry-red:hover, tr:hover .column-entry-red {
+  background-color: #fff0f0;
+}
+.column-entry-gray {
+  text-align: left;
+  background-color: #fbfbfb;
+}
+.column-entry-gray:hover, tr:hover .column-entry-gray {
+  background-color: #f0f0f0;
+}
+.column-entry-green {
+  text-align: left;
+  background-color: #d0ffd0;
+}
+.column-entry-green:hover, tr:hover .column-entry-green {
+  background-color: #f0fff0;
+}
+.line-number {
+  text-align: right;
+  color: #aaa;
+}
+.covered-line {
+  text-align: right;
+  color: #0080ff;
+}
+.uncovered-line {
+  text-align: right;
+  color: #ff3300;
+}
+.tooltip {
+  position: relative;
+  display: inline;
+  background-color: #b3e6ff;
+  text-decoration: none;
+}
+.tooltip span.tooltip-content {
+  position: absolute;
+  width: 100px;
+  margin-left: -50px;
+  color: #FFFFFF;
+  background: #000000;
+  height: 30px;
+  line-height: 30px;
+  text-align: center;
+  visibility: hidden;
+  border-radius: 6px;
+}
+.tooltip span.tooltip-content:after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -8px;
+  width: 0; height: 0;
+  border-top: 8px solid #000000;
+  border-right: 8px solid transparent;
+  border-left: 8px solid transparent;
+}
+:hover.tooltip span.tooltip-content {
+  visibility: visible;
+  opacity: 0.8;
+  bottom: 30px;
+  left: 50%;
+  z-index: 999;
+}
+th, td {
+  vertical-align: top;
+  padding: 2px 8px;
+  border-collapse: collapse;
+  border-right: solid 1px #eee;
+  border-left: solid 1px #eee;
+  text-align: left;
+}
+td pre {
+  display: inline-block;
+}
+td:first-child {
+  border-left: none;
+}
+td:last-child {
+  border-right: none;
+}
+tr:hover {
+  background-color: #f0f0f0;
+}
+tr:last-child {
+  border-bottom: none;
+}
+tr:has(> td >a:target) > td.code > pre {
+  background-color: #ffa;
+}
+/*
+ * The docs' look for llvm-cov's pages, which tools/coverage_report.py adds
+ * after llvm-cov's style.css, so these rules win: the docs' colours and
+ * fonts, the counts in lime, and code the tests never ran on a red ground.
+ */
+:root {
+  --primary-color: #c8f169;
+  --page-background-color: #0a0f0e;
+  --page-foreground-color: #e6ede2;
+  --page-secondary-foreground-color: #a3aea3;
+  --separator-color: #1f302b;
+  --tablehead-background: #0e1513;
+  --side-nav-background: #0e1513;
+  --missed: #3a1d1d;
+  --missed-text: #f28b82;
+  --font-family-normal: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, "Helvetica Neue", sans-serif;
+  --font-family-monospace: "JetBrains Mono", ui-monospace, SFMono-Regular,
+    Menlo, Consolas, monospace;
+}
+body {
+  margin: 0 auto;
+  padding: 0 20px 40px;
+  max-width: 1200px;
+  background: var(--page-background-color);
+  color: var(--page-foreground-color);
+  font-family: var(--font-family-normal);
+  font-size: 14px;
+}
+a { color: var(--primary-color); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h2, nav.docs { font-family: var(--font-family-monospace); letter-spacing: -0.02em; }
+nav.docs {
+  margin: 0 -20px 8px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--separator-color);
+  background: var(--side-nav-background);
+  font-size: 16px;
+  font-weight: 600;
+}
+h2 { font-size: 24px; margin: 24px 0 2px; }
+h4 { color: var(--page-secondary-foreground-color); font-weight: normal; }
+pre, code { font-family: var(--font-family-monospace); font-size: 13px; }
+.centered, .expansion-view {
+  display: block;
+  overflow-x: auto;
+  border-color: var(--separator-color);
+  border-radius: 8px;
+}
+.source-name-title {
+  background: var(--tablehead-background);
+  border-color: var(--separator-color);
+}
+th, td { border-color: var(--separator-color) !important; }
+tr:hover { background: var(--side-nav-background); }
+.light-row, .light-row-bold {
+  background: var(--page-background-color);
+  border-color: var(--separator-color);
+}
+.column-entry-green, .column-entry-yellow, .column-entry-red,
+.column-entry-gray {
+  background: transparent;
+}
+.column-entry-red, .column-entry-red pre { color: var(--missed-text); }
+.line-number { color: var(--page-secondary-foreground-color); }
+.covered-line { color: var(--primary-color); }
+/* llvm-cov gives a line without code the class of a line never run, and a
+   count only to the second, so the red ground goes on the code never run. */
+.uncovered-line { color: var(--missed-text); }
+.red { background-color: var(--missed); }
+.tooltip { background-color: transparent; }

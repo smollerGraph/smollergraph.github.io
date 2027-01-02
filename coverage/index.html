@@ -1,0 +1,168 @@
+<!doctype html>
+<!--
+  The test coverage page, which tools/coverage_report.py fills in, in the
+  look of the docs: their colours and fonts.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>smollerGraph: Test coverage</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+  :root {
+    /* The docs' colours (docs/assets/stylesheets/theme.css): a near-black green, with lime for what the tests ran. */
+    --primary-color: #c8f169;
+    --page-background-color: #0a0f0e;
+    --page-foreground-color: #e6ede2;
+    --page-secondary-foreground-color: #a3aea3;
+    --separator-color: #1f302b;
+    --tablehead-background: #0e1513;
+    --side-nav-background: #0e1513;
+    --track: #1a2622;
+    --font-family-normal: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, "Helvetica Neue", sans-serif;
+    --font-family-monospace: "JetBrains Mono", ui-monospace, SFMono-Regular,
+      Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page-background-color);
+    color: var(--page-foreground-color);
+    font: 15px/1.6 var(--font-family-normal);
+  }
+  a { color: var(--primary-color); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    border-bottom: 1px solid var(--separator-color);
+    background: var(--side-nav-background);
+  }
+  header div, main { max-width: 1050px; margin: 0 auto; padding: 0 20px; }
+  header div {
+    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    padding-top: 14px; padding-bottom: 14px;
+  }
+  header strong { font-size: 18px; }
+  header span { color: var(--page-secondary-foreground-color); flex: 1; }
+  h1, h2, header strong { font-family: var(--font-family-monospace); letter-spacing: -0.02em; }
+  h1 { font-size: 28px; margin: 32px 0 4px; color: #f1f5ee; }
+  h2 { font-size: 19px; margin: 40px 0 12px; color: #f1f5ee; }
+  .intro { color: var(--page-secondary-foreground-color); margin: 0 0 24px; }
+  code { font-family: var(--font-family-monospace); font-size: 13px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .stat {
+    border: 1px solid var(--separator-color); border-radius: 8px;
+    padding: 14px 16px; background: var(--side-nav-background);
+  }
+  .stat b { display: block; font-size: 30px; line-height: 1.2; }
+  .stat span, small { color: var(--page-secondary-foreground-color); }
+  .trend { width: 100%; height: auto; display: block; }
+  .trend .grid { stroke: var(--separator-color); stroke-width: 1; }
+  .trend .axis, .trend .label {
+    fill: var(--page-secondary-foreground-color); font-size: 12px;
+    font-family: var(--font-family-normal);
+  }
+  .trend .label { fill: var(--page-foreground-color); font-weight: 600; }
+  .trend .line { fill: none; stroke: var(--primary-color); stroke-width: 2; }
+  .trend .dot {
+    fill: var(--primary-color); stroke: var(--page-background-color);
+    stroke-width: 2;
+  }
+  .trend .hit { fill: transparent; }
+  .trend .point:hover .dot { r: 6; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 6px 10px; text-align: left; }
+  thead th {
+    background: var(--tablehead-background); font-weight: 600;
+    border-bottom: 1px solid var(--separator-color);
+  }
+  tr.folder th {
+    font-family: var(--font-family-monospace); font-size: 13px;
+    font-weight: 600; padding-top: 16px;
+    color: var(--page-secondary-foreground-color);
+  }
+  td:first-child { font-family: var(--font-family-monospace); font-size: 13px; }
+  .number { text-align: right; white-space: nowrap; }
+  td.number small { display: block; font-size: 12px; line-height: 1.2; }
+  .bar {
+    height: 8px; border-radius: 4px; background: var(--track);
+    overflow: hidden; min-width: 120px;
+  }
+  .bar div { height: 100%; border-radius: 4px; background: var(--primary-color); }
+  footer {
+    margin: 48px 0 40px; padding-top: 16px;
+    border-top: 1px solid var(--separator-color);
+    color: var(--page-secondary-foreground-color); font-size: 14px;
+  }
+  @media (max-width: 640px) {
+    .stats { grid-template-columns: 1fr; }
+    .bar { min-width: 60px; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <strong><a href="https://smollergraph.github.io/">smollerGraph</a></strong>
+  <span>A small graph database, from scratch</span>
+  <a href="https://smollergraph.github.io/">Docs</a>
+  <a href="https://smollergraph.github.io/api/">API reference</a>
+  <a href="https://smollergraph.github.io/explorer/">Explorer</a>
+  <a href="https://github.com/smollerGraph/smollerGraph">Code on GitHub</a>
+</div></header>
+<main>
+  <h1>Test coverage</h1>
+  <p class="intro">Which of smollerGraph's lines, branches and functions the
+  tests run, from the library's and sg's tests, measured with Clang's
+  source-based coverage by <code>tools/coverage.sh</code>. Version
+  0.24.0, measured on 2 January 2027.</p>
+
+  <div class="stats">
+    <div class="stat"><span>Lines</span><b>95.2%</b><small>2,651 of 2,785</small></div>
+    <div class="stat"><span>Branches</span><b>87.8%</b><small>1,301 of 1,482</small></div>
+    <div class="stat"><span>Functions</span><b>98.8%</b><small>240 of 243</small></div>
+  </div>
+
+  <h2>Lines covered, at the end of each episode</h2>
+  <svg class="trend" viewBox="0 0 720 240" role="img" aria-label="Line coverage at the end of each episode"><line class="grid" x1="44" x2="704" y1="206.0" y2="206.0"/><text class="axis" x="36" y="210.0" text-anchor="end">50%</text><line class="grid" x1="44" x2="704" y1="168.0" y2="168.0"/><text class="axis" x="36" y="172.0" text-anchor="end">60%</text><line class="grid" x1="44" x2="704" y1="130.0" y2="130.0"/><text class="axis" x="36" y="134.0" text-anchor="end">70%</text><line class="grid" x1="44" x2="704" y1="92.0" y2="92.0"/><text class="axis" x="36" y="96.0" text-anchor="end">80%</text><line class="grid" x1="44" x2="704" y1="54.0" y2="54.0"/><text class="axis" x="36" y="58.0" text-anchor="end">90%</text><line class="grid" x1="44" x2="704" y1="16.0" y2="16.0"/><text class="axis" x="36" y="20.0" text-anchor="end">100%</text><text class="axis" x="44.0" y="228" text-anchor="middle">1</text><text class="axis" x="158.8" y="228" text-anchor="middle">5</text><text class="axis" x="302.3" y="228" text-anchor="middle">10</text><text class="axis" x="445.7" y="228" text-anchor="middle">15</text><text class="axis" x="589.2" y="228" text-anchor="middle">20</text><text class="axis" x="704.0" y="228" text-anchor="middle">24</text><path class="line" d="M44.0,152.8 L72.7,135.1 L101.4,181.2 L130.1,180.0 L158.8,166.0 L187.5,141.0 L216.2,116.6 L244.9,116.6 L273.6,98.8 L302.3,92.3 L331.0,89.3 L359.7,88.7 L388.3,86.4 L417.0,91.4 L445.7,93.3 L474.4,93.3 L503.1,93.3 L531.8,93.1 L560.5,92.7 L589.2,92.3 L617.9,93.9 L704.0,34.3"/><g class="point"><circle class="dot" cx="44.0" cy="152.8" r="4"/><circle class="hit" cx="44.0" cy="152.8" r="12"><title>Episode 1: 64.0% of 100 lines</title></circle></g><g class="point"><circle class="dot" cx="72.7" cy="135.1" r="4"/><circle class="hit" cx="72.7" cy="135.1" r="12"><title>Episode 2: 68.7% of 252 lines</title></circle></g><g class="point"><circle class="dot" cx="101.4" cy="181.2" r="4"/><circle class="hit" cx="101.4" cy="181.2" r="12"><title>Episode 3: 56.5% of 306 lines</title></circle></g><g class="point"><circle class="dot" cx="130.1" cy="180.0" r="4"/><circle class="hit" cx="130.1" cy="180.0" r="12"><title>Episode 4: 56.8% of 475 lines</title></circle></g><g class="point"><circle class="dot" cx="158.8" cy="166.0" r="4"/><circle class="hit" cx="158.8" cy="166.0" r="12"><title>Episode 5: 60.5% of 575 lines</title></circle></g><g class="point"><circle class="dot" cx="187.5" cy="141.0" r="4"/><circle class="hit" cx="187.5" cy="141.0" r="12"><title>Episode 6: 67.1% of 748 lines</title></circle></g><g class="point"><circle class="dot" cx="216.2" cy="116.6" r="4"/><circle class="hit" cx="216.2" cy="116.6" r="12"><title>Episode 7: 73.5% of 1,092 lines</title></circle></g><g class="point"><circle class="dot" cx="244.9" cy="116.6" r="4"/><circle class="hit" cx="244.9" cy="116.6" r="12"><title>Episode 8: 73.5% of 1,092 lines</title></circle></g><g class="point"><circle class="dot" cx="273.6" cy="98.8" r="4"/><circle class="hit" cx="273.6" cy="98.8" r="12"><title>Episode 9: 78.2% of 1,359 lines</title></circle></g><g class="point"><circle class="dot" cx="302.3" cy="92.3" r="4"/><circle class="hit" cx="302.3" cy="92.3" r="12"><title>Episode 10: 79.9% of 1,395 lines</title></circle></g><g class="point"><circle class="dot" cx="331.0" cy="89.3" r="4"/><circle class="hit" cx="331.0" cy="89.3" r="12"><title>Episode 11: 80.7% of 1,498 lines</title></circle></g><g class="point"><circle class="dot" cx="359.7" cy="88.7" r="4"/><circle class="hit" cx="359.7" cy="88.7" r="12"><title>Episode 12: 80.9% of 1,705 lines</title></circle></g><g class="point"><circle class="dot" cx="388.3" cy="86.4" r="4"/><circle class="hit" cx="388.3" cy="86.4" r="12"><title>Episode 13: 81.5% of 1,841 lines</title></circle></g><g class="point"><circle class="dot" cx="417.0" cy="91.4" r="4"/><circle class="hit" cx="417.0" cy="91.4" r="12"><title>Episode 14: 80.2% of 2,001 lines</title></circle></g><g class="point"><circle class="dot" cx="445.7" cy="93.3" r="4"/><circle class="hit" cx="445.7" cy="93.3" r="12"><title>Episode 15: 79.7% of 2,040 lines</title></circle></g><g class="point"><circle class="dot" cx="474.4" cy="93.3" r="4"/><circle class="hit" cx="474.4" cy="93.3" r="12"><title>Episode 16: 79.7% of 2,040 lines</title></circle></g><g class="point"><circle class="dot" cx="503.1" cy="93.3" r="4"/><circle class="hit" cx="503.1" cy="93.3" r="12"><title>Episode 17: 79.7% of 2,040 lines</title></circle></g><g class="point"><circle class="dot" cx="531.8" cy="93.1" r="4"/><circle class="hit" cx="531.8" cy="93.1" r="12"><title>Episode 18: 79.7% of 2,045 lines</title></circle></g><g class="point"><circle class="dot" cx="560.5" cy="92.7" r="4"/><circle class="hit" cx="560.5" cy="92.7" r="12"><title>Episode 19: 79.8% of 2,055 lines</title></circle></g><g class="point"><circle class="dot" cx="589.2" cy="92.3" r="4"/><circle class="hit" cx="589.2" cy="92.3" r="12"><title>Episode 20: 79.9% of 2,066 lines</title></circle></g><g class="point"><circle class="dot" cx="617.9" cy="93.9" r="4"/><circle class="hit" cx="617.9" cy="93.9" r="12"><title>Episode 21: 79.5% of 2,098 lines</title></circle></g><g class="point"><circle class="dot" cx="704.0" cy="34.3" r="4"/><circle class="hit" cx="704.0" cy="34.3" r="12"><title>Episode 24: 95.2% of 2,785 lines</title></circle></g><text class="label" x="696.0" y="24.3" text-anchor="end">95.2%</text></svg>
+
+  <h2>Each file</h2>
+  <table>
+    <thead><tr><th>File</th><th>Lines covered</th>
+      <th class="number">Lines</th><th class="number">Branches</th></tr></thead>
+    <tbody>
+<tr class="folder"><th colspan="4">include/smollergraph/</th></tr>
+<tr><td><a href="llvm-cov/coverage/src/include/smollergraph/buffer_pool.h.html">buffer_pool.h</a></td><td><div class="bar" title="1 of 1 lines"><div style="width: 100.0%"></div></div></td><td class="number">100.0%<small>1 of 1</small></td><td class="number">–</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/include/smollergraph/graph.h.html">graph.h</a></td><td><div class="bar" title="41 of 41 lines"><div style="width: 100.0%"></div></div></td><td class="number">100.0%<small>41 of 41</small></td><td class="number">75.0%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/include/smollergraph/name_index.h.html">name_index.h</a></td><td><div class="bar" title="3 of 3 lines"><div style="width: 100.0%"></div></div></td><td class="number">100.0%<small>3 of 3</small></td><td class="number">–</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/include/smollergraph/pager.h.html">pager.h</a></td><td><div class="bar" title="4 of 4 lines"><div style="width: 100.0%"></div></div></td><td class="number">100.0%<small>4 of 4</small></td><td class="number">–</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/include/smollergraph/record_file.h.html">record_file.h</a></td><td><div class="bar" title="44 of 48 lines"><div style="width: 91.7%"></div></div></td><td class="number">91.7%<small>44 of 48</small></td><td class="number">66.7%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/include/smollergraph/token_store.h.html">token_store.h</a></td><td><div class="bar" title="6 of 6 lines"><div style="width: 100.0%"></div></div></td><td class="number">100.0%<small>6 of 6</small></td><td class="number">100.0%</td></tr>
+<tr class="folder"><th colspan="4">src/</th></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/api.cc.html">api.cc</a></td><td><div class="bar" title="214 of 214 lines"><div style="width: 100.0%"></div></div></td><td class="number">100.0%<small>214 of 214</small></td><td class="number">93.0%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/buffer_pool.cc.html">buffer_pool.cc</a></td><td><div class="bar" title="76 of 79 lines"><div style="width: 96.2%"></div></div></td><td class="number">96.2%<small>76 of 79</small></td><td class="number">94.4%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/check.cc.html">check.cc</a></td><td><div class="bar" title="178 of 223 lines"><div style="width: 79.8%"></div></div></td><td class="number">79.8%<small>178 of 223</small></td><td class="number">72.6%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/embed.cc.html">embed.cc</a></td><td><div class="bar" title="66 of 66 lines"><div style="width: 100.0%"></div></div></td><td class="number">100.0%<small>66 of 66</small></td><td class="number">97.2%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/export.cc.html">export.cc</a></td><td><div class="bar" title="25 of 27 lines"><div style="width: 92.6%"></div></div></td><td class="number">92.6%<small>25 of 27</small></td><td class="number">80.0%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/facts.cc.html">facts.cc</a></td><td><div class="bar" title="102 of 106 lines"><div style="width: 96.2%"></div></div></td><td class="number">96.2%<small>102 of 106</small></td><td class="number">94.3%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/graph.cc.html">graph.cc</a></td><td><div class="bar" title="200 of 204 lines"><div style="width: 98.0%"></div></div></td><td class="number">98.0%<small>200 of 204</small></td><td class="number">81.9%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/lexer.cc.html">lexer.cc</a></td><td><div class="bar" title="48 of 48 lines"><div style="width: 100.0%"></div></div></td><td class="number">100.0%<small>48 of 48</small></td><td class="number">94.7%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/main.cc.html">main.cc</a></td><td><div class="bar" title="273 of 322 lines"><div style="width: 84.8%"></div></div></td><td class="number">84.8%<small>273 of 322</small></td><td class="number">76.4%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/name_index.cc.html">name_index.cc</a></td><td><div class="bar" title="147 of 151 lines"><div style="width: 97.4%"></div></div></td><td class="number">97.4%<small>147 of 151</small></td><td class="number">91.2%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/pager.cc.html">pager.cc</a></td><td><div class="bar" title="57 of 69 lines"><div style="width: 82.6%"></div></div></td><td class="number">82.6%<small>57 of 69</small></td><td class="number">63.3%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/parser.cc.html">parser.cc</a></td><td><div class="bar" title="274 of 276 lines"><div style="width: 99.3%"></div></div></td><td class="number">99.3%<small>274 of 276</small></td><td class="number">87.3%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/plan.cc.html">plan.cc</a></td><td><div class="bar" title="624 of 627 lines"><div style="width: 99.5%"></div></div></td><td class="number">99.5%<small>624 of 627</small></td><td class="number">97.1%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/query.cc.html">query.cc</a></td><td><div class="bar" title="156 of 156 lines"><div style="width: 100.0%"></div></div></td><td class="number">100.0%<small>156 of 156</small></td><td class="number">93.8%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/server.cc.html">server.cc</a></td><td><div class="bar" title="79 of 81 lines"><div style="width: 97.5%"></div></div></td><td class="number">97.5%<small>79 of 81</small></td><td class="number">85.7%</td></tr>
+<tr><td><a href="llvm-cov/coverage/src/src/token_store.cc.html">token_store.cc</a></td><td><div class="bar" title="33 of 33 lines"><div style="width: 100.0%"></div></div></td><td class="number">100.0%<small>33 of 33</small></td><td class="number">80.0%</td></tr>
+    </tbody>
+  </table>
+
+  <footer>Each file's page shows each line with the times the tests ran it,
+  and the branches they took. llvm-cov's table, with the regions too, is
+  <a href="llvm-cov/index.html">here</a>. To measure it on your machine, run
+  <code>tools/coverage.sh</code> with Clang, or
+  <code>docker build --target coverage --output coverage .</code></footer>
+</main>
+</body>
+</html>
