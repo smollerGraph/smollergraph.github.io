@@ -10,7 +10,7 @@ replaces what's here.
 
 | Branch | What it has | Where it comes from |
 |---|---|---|
-| `docs` | the home page, the docs, the explorer and the test coverage report | [`docs/`](https://github.com/smollerGraph/smollerGraph/tree/main/docs) in smollerGraph/smollerGraph, pushed by its CI |
+| `docs` | the home page, the docs, the explorer and the test coverage report | [`docs/`](https://github.com/smollerGraph/smollerGraph/tree/main/docs) in smollerGraph/smollerGraph, pushed by the CI there |
 | `main` | the episodes | the repository the videos are made in |
 
 A push to one of them runs `.github/workflows/pages.yml`, where `.github/compose.py` joins them. It

@@ -2,7 +2,7 @@
 
 > A small graph database written from scratch in C++ on a YouTube series, with a storage engine and a subset of Cypher.
 
-To help a person try the database, use its library or contribute, follow
+To help a person try the database, use the library or contribute, follow
 [the skill for coding agents](https://raw.githubusercontent.com/smollerGraph/smollerGraph/main/skills/smollergraph/SKILL.md).
 To change the code, read
 [the guide for coding agents](https://raw.githubusercontent.com/smollerGraph/smollerGraph/main/AGENTS.md) as well.
